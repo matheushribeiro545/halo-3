@@ -410,7 +410,21 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             installGranted = getPackageManager().canRequestPackageInstalls() && requestedTag != null;
             changed(false);
         } else if ((request >= LauncherModel.ISO && request <= LauncherModel.PACK || request == LauncherModel.DRIVER) &&
-                result == RESULT_OK && data != null && data.getData() != null) model.importDocument(request, data.getData());
+                result == RESULT_OK && data != null && data.getData() != null) {
+            Uri document = data.getData();
+            // A game in the background keeps the driver files it opened; replacing the selected driver must restart it.
+            int game = request == LauncherModel.DRIVER && VulkanDrivers.selectedFolder(model.updates.prefs) != null
+                    ? VulkanDrivers.gamePid(this) : 0;
+            if (game == 0) { model.importDocument(request, document); return; }
+            new AlertDialog.Builder(this)
+                    .setMessage("The game is running in the background and will be closed to import a Vulkan driver.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Continue", (d, w) -> {
+                        android.os.Process.killProcess(game);
+                        model.importDocument(request, document);
+                    })
+                    .show();
+        }
     }
     private void showError(String text) {
         new AlertDialog.Builder(this).setMessage(text).setPositiveButton("Close", null).show();
@@ -542,7 +556,10 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
                 new AlertDialog.Builder(this)
                         .setMessage("The game is running in the background and will be closed to switch the Vulkan driver.")
                         .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Continue", (d, w) -> { android.os.Process.killProcess(game); save.run(); })
+                        .setPositiveButton("Continue", (d, w) -> {
+                            save.run();
+                            if (!dialog.isShowing()) android.os.Process.killProcess(game); // save dismisses only on success
+                        })
                         .show();
             });
         } catch (IOException e) { showError(LauncherModel.error(e)); }

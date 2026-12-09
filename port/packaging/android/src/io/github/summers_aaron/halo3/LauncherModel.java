@@ -266,9 +266,14 @@ final class LauncherModel {
                                 continue;
                             }
                             result = chunk.status;
-                            if (result == 0)
-                                throw new IOException(chunk.error != null ? chunk.error
-                                        : "Could not prepare graphics for this device.");
+                            if (result == 0) {
+                                String failure = chunk.error != null ? chunk.error : "Could not prepare graphics for this device.";
+                                // Only the :prewarm process opens the selected driver, so only its failures name it.
+                                if (driver != null)
+                                    failure = "The Vulkan driver \"" + driver.name + "\" failed: " + failure +
+                                            " Choose System driver in Settings.";
+                                throw new IOException(failure);
+                            }
                             priorBuilt += chunk.built;
                             priorFailures += chunk.failures;
                             if (result != 3) break;
@@ -285,10 +290,7 @@ final class LauncherModel {
                 } else android.util.Log.i("Halo3", "Launcher shader cache hit in " +
                         (SystemClock.elapsedRealtimeNanos() - start) / 1e6 + " ms");
             } catch (PipelinePrewarm.IncompatibleGpu e) { incompatible = true; error = error(e); }
-            catch (Exception e) {
-                error = launchDriver == null ? error(e) : "The Vulkan driver \"" + launchDriver.name + "\" failed: " +
-                        error(e) + " Choose System driver in Settings.";
-            }
+            catch (Exception e) { error = error(e); }
             catch (UnsatisfiedLinkError e) { error = "Could not load the graphics compiler."; }
             final String result = error;
             final boolean blocked = incompatible;
