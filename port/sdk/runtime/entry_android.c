@@ -64,37 +64,6 @@ static bool launcher_progress(void *context, unsigned done, unsigned total)
     return keep_going;
 }
 
-// Called on the launcher's single file worker. The game owns separate globals in its :game process.
-JNIEXPORT jint JNICALL Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compile(
-    JNIEnv *env, jclass type, jobject assets, jstring pack, jstring data, jstring content, jlong stamp, jobject listener)
-{
-    (void)type;
-    jclass cls = (*env)->GetObjectClass(env, listener);
-    struct launcher_callback cb = { env, listener, cls ? (*env)->GetMethodID(env, cls, "progress", "(II)Z") : NULL, false };
-    if (!cb.method) return 0;
-    const char *path = (*env)->GetStringUTFChars(env, pack, NULL);
-    if (!path) return 0;
-    g_files_directory = (*env)->GetStringUTFChars(env, data, NULL);
-    if (g_files_directory) g_content_directory = (*env)->GetStringUTFChars(env, content, NULL);
-    int result = 0;
-    if (g_content_directory) {
-        g_assets = AAssetManager_fromJava(env, assets);
-        if (g_assets) result = port_gpu_prewarm_pack(path, NULL, (uint64_t)stamp, launcher_progress, &cb);
-        g_assets = NULL;
-        (*env)->ReleaseStringUTFChars(env, content, g_content_directory);
-        g_content_directory = NULL;
-    }
-    if (g_files_directory) (*env)->ReleaseStringUTFChars(env, data, g_files_directory);
-    g_files_directory = NULL;
-    (*env)->ReleaseStringUTFChars(env, pack, path);
-    if (result == 0 && !cb.canceled && !(*env)->ExceptionCheck(env)) {
-        const char *detail = port_gpu_prewarm_last_error();
-        if (detail && *detail)
-            (*env)->ThrowNew(env, (*env)->FindClass(env, "java/io/IOException"), detail);
-    }
-    return result;
-}
-
 // Single-chunk prewarm called inside the isolated :prewarm process.
 // out[0]=nextBegin, out[1]=total, out[2]=built, out[3]=failures.
 // Returns: 0=error/canceled, 1=finished, 2=empty, 3=more chunks remain.

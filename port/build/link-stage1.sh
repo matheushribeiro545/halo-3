@@ -175,7 +175,7 @@ linux|android)
   # to choose the current stdio ABI over the libc5-era one.
   printf '{\n  global: _IO_stdin_used;\n  local: *;\n};\n' > "$out/hide.ver"
   if [ "$target" = android ]; then
-    printf '{ global: ANativeActivity_onCreate; Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compile; Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compileChunk; local: *; };\n' > "$out/hide.ver"
+    printf '{ global: ANativeActivity_onCreate; Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compileChunk; local: *; };\n' > "$out/hide.ver"
     stub_compiler="$5"
     stub_target="$6"
     stub_args=(--sysroot="$7")

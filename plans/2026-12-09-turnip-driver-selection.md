@@ -379,7 +379,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 - Alterar: `PrewarmService.java` (chaves `KEY_*` e `:96-106`)
 - Alterar: `LauncherModel.java:151-159`, `:280-282`
 
-- [ ] **Passo 1: Remover o JNI morto (M-1).**
+- [x] **Passo 1: Remover o JNI morto (M-1).**
   - Apague `Java_..._PipelinePrewarm_compile` e o comentário acima dele (`entry_android.c:67-96`).
   - Apague a declaração `compile` (`PipelinePrewarm.java:17`).
   - Tire `Java_io_github_summers_1aaron_halo3_PipelinePrewarm_compile;` da version script (`link-stage1.sh:178`),
@@ -388,7 +388,9 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   Rodar: `grep -rnE "PipelinePrewarm_compile;|PipelinePrewarm_compile\(|PipelinePrewarm\.compile\(" $REPO/port`
   Expected: nenhuma saída.
 
-- [ ] **Passo 2: Env em `compileChunk`.** Acrescente `jobjectArray vulkanEnv` como último parâmetro do JNI
+- [x] **Passo 2: Env em `compileChunk`.** *(Ajuste na execução: em vez de mudar a assinatura JNI, o
+  `PrewarmService.runChunk` chama `VulkanDrivers.applyEnv(args.getStringArray(KEY_VULKAN_ENV))` antes de cada
+  `compileChunk`: mesmo processo, mesmo efeito a cada chamada, sem tocar o C. `ErrnoException` vira erro do prewarm.)* Acrescente `jobjectArray vulkanEnv` como último parâmetro do JNI
   (`entry_android.c:101-104`) e `String[] vulkanEnv` em `PipelinePrewarm.java:18-19`. No C, a cada chamada e
   **antes** de criar o backend:
   - com `vulkanEnv == NULL`, faça `unsetenv` dos 5 nomes da Tarefa 3;
@@ -403,14 +405,14 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   - `LauncherModel`: `args.putStringArray(PrewarmService.KEY_VULKAN_ENV, VulkanDrivers.env(app, launchDriver))` no
     `Bundle` (`:152-159`).
 
-- [ ] **Passo 3: Erro com o nome do driver.** Em `LauncherModel.optimize`, no `catch (Exception e)` (`:281`): com
+- [x] **Passo 3: Erro com o nome do driver.** Em `LauncherModel.optimize`, no `catch (Exception e)` (`:281`): com
   `launchDriver != null`, a mensagem final vira
   `"The Vulkan driver \"<name>\" failed: " + error(e) + " Choose System driver in Settings."`.
 
   Isso basta para o CA-6 com cache quente: o stamp só é gravado depois de um prewarm bem-sucedido, que abriu esse
   mesmo `.so` (mesma identidade de arquivo), e qualquer mudança no arquivo muda o stamp (Tarefa 8).
 
-- [ ] **Passo 4: Compilar e conferir.**
+- [x] **Passo 4: Compilar e conferir.**
 
   Rodar: SYNC, BUILD e `grep -rn -A2 "compileChunk(" $REPO/port/packaging/android/src`
   Expected: os de BUILD; a declaração em `PipelinePrewarm.java` e a chamada em `PrewarmService.java` terminam com
