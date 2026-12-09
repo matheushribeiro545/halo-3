@@ -1,5 +1,5 @@
 Card: — (projeto pessoal, sem board)
-Status: aprovada (2026-12-09)
+Status: em revisão — PR #1, 2026-12-09
 
 # Seleção de driver Vulkan (Turnip) no Android
 
