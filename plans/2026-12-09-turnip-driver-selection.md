@@ -558,7 +558,8 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 **Atende:** CA-1 a CA-9
 **Arquivos:** nenhum. Registre aqui o resultado de cada CA (✅/❌ + linha de log).
 
-- [ ] **Passo 1: Estado limpo.**
+- [x] **Passo 1: Estado limpo.** *(2026-12-09: APK final instalado; `drivers/` removido; pref `vulkanDriver` removida;
+  zips r2, r2-8G2-OneUI e os 4 inválidos do CA-7 em `/sdcard/Download`.)*
 
   Rodar:
   `adb shell am force-stop $PKG && adb shell "run-as $PKG sh -c 'rm -rf no_backup/drivers/turnip-r2 && sed -i \"/vulkanDriver/d\" shared_prefs/launcher.xml && ls no_backup/drivers 2>&1; grep -c vulkanDriver shared_prefs/launcher.xml'"`
