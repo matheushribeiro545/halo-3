@@ -443,6 +443,18 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
                     sizes.labels.values().toArray(new String[0]));
             Spinner fps = choice(form, "FPS cap", snapshot.get("display", "fps_cap", "60"), "60", "120");
             Spinner shadow = choice(form, "Shadow resolution", snapshot.get("display", "shadow_resolution", "512"), "512", "1024");
+            Map<String, String> drivers = new LinkedHashMap<>();
+            drivers.put("System driver", VulkanDrivers.SYSTEM);
+            String driverFolder = VulkanDrivers.selectedFolder(model.updates.prefs);
+            String driverLabel = driverFolder == null ? "System driver" : driverFolder;
+            for (VulkanDrivers.Driver d : VulkanDrivers.installed(this)) {
+                drivers.put(d.name, d.dir.getName());
+                if (d.dir.getName().equals(driverFolder)) driverLabel = d.name;
+            }
+            // A selected driver that is gone keeps its folder name as label, so saving does not silently drop it.
+            if (!drivers.containsKey(driverLabel)) drivers.put(driverLabel, driverFolder);
+            String currentDriver = driverFolder == null ? VulkanDrivers.SYSTEM : driverFolder;
+            Spinner vulkanDriver = choice(form, "Vulkan driver", driverLabel, drivers.keySet().toArray(new String[0]));
             String mapsDirCfg = snapshot.get("paths", "maps_dir", "");
             File discDir = mapsDirCfg.isEmpty() ? model.root : resolve(mapsDirCfg);
             if (!mapsDirCfg.isEmpty() && new File(discDir, "mainmenu.map").isFile() && !new File(discDir, "maps").isDirectory())
@@ -474,6 +486,7 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             form.addView(auto);
             label(form, "Long-press the app icon for Setup & Updates.", 14, MUTED);
             Button importPack = action(form, "Import shader pack", false, () -> pick(LauncherModel.PACK));
+            Button importDriver = action(form, "Import driver", false, () -> pick(LauncherModel.DRIVER));
             TextView sourceLabel = label(form, "Release feed URL", 14, CYAN);
             sourceLabel.setPadding(0, dp(16), 0, 0);
             EditText endpoint = new EditText(this);
@@ -491,8 +504,9 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Settings").setView(sheet)
                     .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create();
             importPack.setOnClickListener(v -> { dialog.dismiss(); pick(LauncherModel.PACK); });
+            importDriver.setOnClickListener(v -> { dialog.dismiss(); pick(LauncherModel.DRIVER); });
             dialog.show();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            Runnable save = () -> {
                 try {
                     String feed = endpoint.getText().toString().trim();
                     if (feed.isEmpty()) feed = model.updates.assetLine("update-url.txt");
@@ -513,11 +527,22 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
                     }
                     if (edited) ini.save();
                     boolean newFeed = !feed.equals(model.updates.endpoint());
-                    model.updates.prefs.edit().putBoolean("auto", auto.isChecked()).putString("endpoint", feed).apply();
+                    model.updates.prefs.edit().putBoolean("auto", auto.isChecked()).putString("endpoint", feed)
+                            .putString(VulkanDrivers.PREF, drivers.get(vulkanDriver.getSelectedItem().toString())).apply();
                     if (newFeed) model.feedChanged();
                     dialog.dismiss();
                     changed(false);
                 } catch (IOException e) { showError(LauncherModel.error(e)); }
+            };
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String folder = drivers.get(vulkanDriver.getSelectedItem().toString());
+                int game = folder.equals(currentDriver) ? 0 : VulkanDrivers.gamePid(this);
+                if (game == 0) { save.run(); return; }
+                new AlertDialog.Builder(this)
+                        .setMessage("The game is running in the background and will be closed to switch the Vulkan driver.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Continue", (d, w) -> { android.os.Process.killProcess(game); save.run(); })
+                        .show();
             });
         } catch (IOException e) { showError(LauncherModel.error(e)); }
     }

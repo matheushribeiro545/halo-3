@@ -1,5 +1,6 @@
 package io.github.summers_aaron.halo3;
 
+import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -126,6 +127,17 @@ final class VulkanDrivers {
         File[] children = file.listFiles();
         if (children != null) for (File child : children) deleteTree(child);
         Files.deleteIfExists(file.toPath());
+    }
+
+    // pid of this app's live :game process, or 0. It already opened its Vulkan driver, so a new selection only takes
+    // effect in a new process (entry_android.c reuses a running game).
+    static int gamePid(Context context) {
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        List<ActivityManager.RunningAppProcessInfo> processes = manager == null ? null : manager.getRunningAppProcesses();
+        if (processes != null)
+            for (ActivityManager.RunningAppProcessInfo process : processes)
+                if (process.processName.equals(context.getPackageName() + ":game")) return process.pid;
+        return 0;
     }
 
     static Driver read(File dir) throws IOException {
