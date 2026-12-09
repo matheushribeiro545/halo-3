@@ -393,8 +393,32 @@ if(HALO3_PORT_TARGET STREQUAL "android")
   set(halo3_game_launcher bash "${HALO3_PORT}/build/game-compiler.sh" "${HALO3_ANDROID_GAME_CLANG}")
   set_target_properties(halo3_game halo3_sdk PROPERTIES POSITION_INDEPENDENT_CODE OFF
     C_COMPILER_LAUNCHER "${halo3_game_launcher}" CXX_COMPILER_LAUNCHER "${halo3_game_launcher}")
+  # libadrenotools (port/third_party/libadrenotools, BSD-2) opens a user-imported Vulkan driver such as Mesa Turnip
+  # (port/sdk/runtime/vulkan_host_linux.c). Its loader goes into libhalo3; the hook libraries it loads into an
+  # isolated linker namespace ship as APK assets (port/packaging/android/package.sh) and keep their upstream names.
+  set(halo3_adrenotools_dir "${HALO3_PORT}/third_party/libadrenotools")
+  set(halo3_linkernsbypass_sources "${halo3_adrenotools_dir}/lib/linkernsbypass/android_linker_ns.cpp"
+                                   "${halo3_adrenotools_dir}/lib/linkernsbypass/elf_soname_patcher.cpp")
+  add_library(halo3_adrenotools OBJECT "${halo3_adrenotools_dir}/src/driver.cpp" ${halo3_linkernsbypass_sources})
+  target_include_directories(halo3_adrenotools PRIVATE "${halo3_adrenotools_dir}/include" "${halo3_adrenotools_dir}/src"
+                                                       "${halo3_adrenotools_dir}/lib/linkernsbypass")
+  set_target_properties(halo3_adrenotools PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  add_library(adrenotools_hook_impl SHARED "${halo3_adrenotools_dir}/src/hook/hook_impl.cpp" ${halo3_linkernsbypass_sources})
+  target_include_directories(adrenotools_hook_impl PRIVATE "${halo3_adrenotools_dir}/include"
+                                                           "${halo3_adrenotools_dir}/lib/linkernsbypass")
+  target_link_libraries(adrenotools_hook_impl PRIVATE android dl log)
+  set_target_properties(adrenotools_hook_impl PROPERTIES OUTPUT_NAME hook_impl CXX_VISIBILITY_PRESET hidden)
+  target_link_options(adrenotools_hook_impl PRIVATE "-Wl,-z,max-page-size=16384")
+  set(halo3_adrenotools_hooks adrenotools_hook_impl)
+  foreach(hook IN ITEMS main_hook file_redirect_hook gsl_alloc_hook)
+    add_library(adrenotools_${hook} SHARED "${halo3_adrenotools_dir}/src/hook/${hook}.c")
+    target_link_libraries(adrenotools_${hook} PRIVATE adrenotools_hook_impl)
+    target_link_options(adrenotools_${hook} PRIVATE -Wl,-z,global "-Wl,-z,max-page-size=16384")
+    set_target_properties(adrenotools_${hook} PROPERTIES OUTPUT_NAME ${hook})
+    list(APPEND halo3_adrenotools_hooks adrenotools_${hook})
+  endforeach()
   set(halo3_object_list "")
-  foreach(group IN ITEMS game runtime data gpu sdk botnav)
+  foreach(group IN ITEMS game runtime data gpu sdk botnav adrenotools)
     string(APPEND halo3_object_list "$<JOIN:$<TARGET_OBJECTS:halo3_${group}>,\n>\n")
   endforeach()
   file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/android-objects.txt" CONTENT "${halo3_object_list}")
@@ -402,7 +426,7 @@ if(HALO3_PORT_TARGET STREQUAL "android")
     COMMAND "${HALO3_PORT}/build/link-stage1.sh" android "${CMAKE_BINARY_DIR}" "${HALO3_RETAIL_PE}" aarch64
       "${CMAKE_CXX_COMPILER}" "${CMAKE_CXX_COMPILER_TARGET}" "${CMAKE_SYSROOT}"
     BYPRODUCTS "${CMAKE_BINARY_DIR}/libhalo3.so"
-    DEPENDS halo3_game halo3_runtime halo3_data halo3_gpu halo3_sdk halo3_botnav
+    DEPENDS halo3_game halo3_runtime halo3_data halo3_gpu halo3_sdk halo3_botnav halo3_adrenotools
     USES_TERMINAL
     COMMENT "Linking the Android NativeActivity library")
   string(REGEX MATCH "[0-9]+$" halo3_android_api "${CMAKE_CXX_COMPILER_TARGET}")
@@ -418,12 +442,12 @@ if(HALO3_PORT_TARGET STREQUAL "android")
   add_custom_target(halo3_apk
     COMMAND ${android_packager} ${android_package_args}
     BYPRODUCTS "${CMAKE_BINARY_DIR}/halo3-debug.apk"
-    DEPENDS halo3 halo3_settings USES_TERMINAL VERBATIM
+    DEPENDS halo3 halo3_settings ${halo3_adrenotools_hooks} USES_TERMINAL VERBATIM
     COMMENT "Packaging the Android ARM64 APK")
   add_custom_target(halo3_release_apk
     COMMAND ${android_packager} --release ${android_package_args}
     BYPRODUCTS "${CMAKE_BINARY_DIR}/Halo3-Android-arm64.apk" "${CMAKE_BINARY_DIR}/Halo3-Android-arm64.apk.sha256"
-    DEPENDS halo3 halo3_settings USES_TERMINAL VERBATIM
+    DEPENDS halo3 halo3_settings ${halo3_adrenotools_hooks} USES_TERMINAL VERBATIM
     COMMENT "Packaging the signed Android ARM64 release")
   return()
 endif()

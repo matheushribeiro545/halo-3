@@ -135,6 +135,14 @@ if (( nav_count == 0 )) && { (( release )) || [[ -n ${HALO3_NAVMESH_DIR:-} ]]; }
   exit 1
 fi
 
+# libadrenotools hook libraries (port/build/CMakeLists.txt): the launcher copies them out of the APK into app storage
+# for a user-selected Vulkan driver, since native libraries stay inside the APK (extractNativeLibs="false").
+mkdir -p "$stage/assets/adrenotools/hooks"
+for hook in hook_impl main_hook file_redirect_hook gsl_alloc_hook; do
+  "$strip" --strip-unneeded -o "$stage/assets/adrenotools/hooks/lib$hook.so" "$build/lib$hook.so"
+done
+(cd "$stage/assets/adrenotools/hooks" && LC_ALL=C ls -1 *.so | xargs sha256sum | sha256sum | awk '{print $1}' > ../hooks.sha256)
+
 "$tools/aapt2" compile --dir "$here/res" -o "$stage/resources.zip"
 "$tools/aapt2" link --manifest "$here/AndroidManifest.xml" --java "$stage/generated" \
   "${debug[@]}" --version-name "$version" --version-code "$code" --min-sdk-version "$minimum_api" \

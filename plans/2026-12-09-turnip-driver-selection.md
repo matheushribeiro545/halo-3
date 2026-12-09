@@ -54,7 +54,11 @@ sincronizada antes de compilar. Comandos:
   `docker run --rm -v $VOL:/src -v $REPO:/host:ro $IMG bash -c 'cd /host && tar --exclude=./build-pc --exclude=./tmp --exclude=./.git --exclude=./local -cf - . | tar -C /src -xf - && echo SYNC-OK'`
   Expected: `SYNC-OK`.
 - **BUILD:**
-  `docker run --rm -v $VOL:/src -v $RETAIL_DIR:/retail:ro $IMG ninja -C /src/build-pc/android halo3_apk`
+  `docker run --rm -e HALO3_VERSION=v0.11.0-beta.1 -e HALO3_ANDROID_VERSION_CODE=10124 -e HALO3_ANDROID_PERFORMANCE_PACK=/bundle/halo3_shaders_performance.pack -e HALO3_HD_MAP_ICONS_DIR=/bundle/hd_map_icons -e HALO3_NAVMESH_DIR=/bundle/navmeshes -v $VOL:/src -v $RETAIL_DIR:/retail:ro -v $OUT/bundle:/bundle:ro $IMG ninja -C /src/build-pc/android halo3_apk`
+  (o container não tem `git`, então o `package.sh:28-45` exige versão explícita. O app instalado em 2026-12-09
+  era `v0.11.0-beta.1`/`10123`; o código precisa ser ≥ ao instalado, senão o Android recusa como downgrade.
+  O pack Performance, os ícones HD e os navmeshes vêm do APK que estava instalado, extraídos em `$OUT/bundle`
+  (`unzip` de `$OUT/installed/base.apk`), para o APK novo ter os mesmos assets.)
   Expected: exit 0. A saída inclui `Packaging the Android ARM64 APK` e não tem `error:`. O `CMakeCache.txt` aponta
   `HALO3_RETAIL_PE=/retail/default.pe`.
 - **COPY:**
@@ -88,7 +92,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
   `adb pull /sdcard/Download/halo3-disc/default.xex $RETAIL_DIR/ && docker run --rm -v $REPO:/host:ro -v $RETAIL_DIR:/retail $IMG bash -c 'mkdir -p /tmp/x && odin build /host/port/tools/xex2pe -out:/tmp/x/xex2pe -o:speed && /tmp/x/xex2pe /retail/default.xex /retail/default.pe'`
   (Expected: `xex2pe: extracted /retail/default.pe (19496960 bytes)`).
 
-- [ ] **Passo 2: Compilar sem mudanças.**
+- [x] **Passo 2: Compilar sem mudanças.** Feito em 2026-12-09; APK com a mesma lista de arquivos e assets do instalado e o mesmo certificado (SHA-256 `af714aff…f498`).
 
   Rodar: SYNC, BUILD.
   Expected: os de SYNC e BUILD. Se falhar num `#embed` de keycaps (`port/sdk/input/keycap.c`), **pergunte ao dev**:
@@ -98,6 +102,8 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
 
   Rodar: COPY, INSTALL, `adb logcat -c`, abrir o jogo no aparelho até o menu, LOG.
   Expected: `Success` e uma linha com `driver=8/`. Copie a linha para cá: `<baseline>`.
+  *(2026-12-09: APK instalado com `Success`; a leitura do log fica para a sessão no aparelho com o dev, junto da Tarefa 6.
+  Não automatize toques na tela: o aparelho é de uso pessoal.)*
 
 ### Tarefa 2: Vendorizar a libadrenotools e linkar na `libhalo3` (spike, parte A)
 
@@ -108,7 +114,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
 - Alterar: `port/build/CMakeLists.txt:412-426` (hook libs + `DEPENDS` do APK)
 - Alterar: `port/packaging/android/package.sh:149-152` (hook libs como assets)
 
-- [ ] **Passo 1: Copiar a fonte num commit fixo.**
+- [x] **Passo 1: Copiar a fonte num commit fixo.** `8fae8ce254dfc1344527e05301e43f37dea2df80` (linkernsbypass `aa39758`).
 
   Rodar:
   `rm -rf /private/tmp/adrenotools-src && git clone --recursive https://github.com/bylaws/libadrenotools /private/tmp/adrenotools-src && git -C /private/tmp/adrenotools-src rev-parse HEAD`
@@ -116,10 +122,17 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
   `rsync -a --exclude .git /private/tmp/adrenotools-src/ $REPO/port/third_party/libadrenotools/`.
 
   Rodar: `ls $REPO/port/third_party/libadrenotools/include/adrenotools/driver.h $REPO/port/third_party/libadrenotools/lib/linkernsbypass/CMakeLists.txt && grep -n "adrenotools_open_libvulkan" -A3 $REPO/port/third_party/libadrenotools/include/adrenotools/driver.h`
-  Expected: os dois arquivos existem e aparece a declaração. **Copie a assinatura real para cá:** `<assinatura>`.
+  Expected: os dois arquivos existem e aparece a declaração. **Assinatura real:** `void *adrenotools_open_libvulkan(int dlopenMode, int featureFlags, const char *tmpLibDir, const char *hookLibDir, const char *customDriverDir, const char *customDriverName, const char *fileRedirectDir, void **userMappingHandle);`
+  Notas de `src/driver.cpp:19-94`: na API ≥ 29 usa memfd e ignora `tmpLibDir`; `customDriverDir + customDriverName` é
+  concatenado sem separador (o `/` final é obrigatório); carrega `libhook_impl.so` e `libmain_hook.so` de `hookLibDir`
+  e uma cópia isolada de `/system/lib64/libvulkan.so`.
   As Tarefas 3 e seguintes usam essa assinatura, não a de memória.
 
-- [ ] **Passo 2: Ler como a adrenotools se monta.** Abra `port/third_party/libadrenotools/CMakeLists.txt` e
+- [x] **Passo 2: Ler como a adrenotools se monta.** Lib: `src/driver.cpp` + linkernsbypass
+  (`android_linker_ns.cpp`, `elf_soname_patcher.cpp`). Hooks: `hook_impl` (C++, + linkernsbypass, `log`) e
+  `main_hook`/`file_redirect_hook`/`gsl_alloc_hook` (C, linkam `hook_impl`, `-z global`). O STL é `c++_static`
+  (toolchain), então não há `libc++_shared.so`. Os targets foram recriados no nosso CMake, porque o upstream exige
+  `CMAKE_ANDROID_ARCH_ABI`. Abra `port/third_party/libadrenotools/CMakeLists.txt` e
   `src/hook/CMakeLists.txt` e anote:
   - as fontes da lib principal;
   - as fontes do `linkernsbypass`;
@@ -128,7 +141,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
 
   Expected: lista anotada aqui.
 
-- [ ] **Passo 3: CMake.** Dentro de `if(HALO3_PORT_TARGET STREQUAL "android")`, antes do `foreach(group ...)`
+- [x] **Passo 3: CMake.** Dentro de `if(HALO3_PORT_TARGET STREQUAL "android")`, antes do `foreach(group ...)`
   (`CMakeLists.txt:397`):
   - `add_library(halo3_adrenotools OBJECT <fontes da lib principal + linkernsbypass>)`, com os includes da
     adrenotools e `POSITION_INDEPENDENT_CODE ON`, **sem** `C_COMPILER_LAUNCHER`/`CXX_COMPILER_LAUNCHER` (só
@@ -141,7 +154,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
     Passo 2. Em cada uma, `target_link_options(<hook> PRIVATE "-Wl,-z,max-page-size=16384")` (igual a `:415`);
   - acrescente os 4 targets de hook ao `DEPENDS` de `halo3_apk` (`:421`) e de `halo3_release_apk` (`:426`).
 
-- [ ] **Passo 4: Hook libs como assets.** Em `package.sh`, logo após `:150`, para cada hook:
+- [x] **Passo 4: Hook libs como assets.** Em `package.sh`, logo após `:150`, para cada hook:
   - `"$strip" --strip-unneeded -o "$stage/assets/adrenotools/hooks/<nome>.so" "$build/<caminho do target>"`. O caminho
     é o `$<TARGET_FILE>`; com `add_subdirectory`, fica em `$build/adrenotools_hooks/`;
   - crie a pasta com `mkdir -p` antes;
@@ -151,7 +164,8 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
   **Atenção:** o `aapt2 link` (`:139-142`) roda **antes** do strip e empacota `-A "$stage/assets"`. Os assets de hook
   precisam existir antes de `:139`. Coloque este bloco antes do `aapt2 compile` (`:138`), não depois de `:150`.
 
-- [ ] **Passo 5: Compilar e conferir o link.**
+- [x] **Passo 5: Compilar e conferir o link.** Stubs = 0, hook libs no APK. O símbolo só aparece depois que a
+  Tarefa 3 o referencia (o link descarta o que ninguém usa): a contagem `1` é conferida no Passo 4 da Tarefa 3.
 
   Rodar: SYNC, BUILD e
   `docker run --rm -v $VOL:/src $IMG bash -c 'llvm-nm /src/build-pc/android/libhalo3.so | grep -c " T adrenotools_open_libvulkan"; grep -rlE "adrenotools|linkernsbypass" /src/build-pc/android/stage1/*.c* 2>/dev/null | wc -l; unzip -l /src/build-pc/android/halo3-debug.apk | grep adrenotools/'`
