@@ -551,6 +551,38 @@ extern "C" bool content_catalogue_make_ready_for_path(const char *path)
     return result;
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+// True while any signed-in non-guest controller is still selecting its storage device or enumerating its
+// XContent catalogue. Both tasks are overlapped tasks pumped by overlapped_update() (including inside
+// main_update_idle_tasks() during blocking map loads), unlike last_content_index metadata scans.
+extern "C" bool content_catalogue_is_enumerating(void)
+{
+    for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller;
+        controller_index = next_controller(controller_index))
+    {
+        c_controller_interface *controller = controller_get(controller_index);
+        bool signed_in = controller->is_signed_in_to_machine() || controller->is_unsigned_in_user();
+        if (!signed_in)
+            continue;
+        bool skip = false;
+        short user_index = ((const s_controller *)controller)->user_index;
+        if (user_index >= _controller0 && user_index < k_number_of_controllers) {
+            unsigned short state = (online_presence_user_slot(user_index).xuid >> 48);
+            skip = (state & 15) == 9 && (state & 0xc0) != 0;
+        }
+        if (skip)
+            continue;
+        c_storage_device *storage = content_catalogue_storage_device_get(controller_index);
+        if (storage != 0 && storage->is_being_selected())
+            return true;
+        c_content_catalogue *catalogue = content_catalogue_get_from_controller(controller);
+        if (content_catalogue_has_storage_device(catalogue) && catalogue->m_enumeration_task.busy())
+            return true;
+    }
+    return false;
+}
+#endif
+
 // @address 0x283548 content_catalogue_update_active_map_items
 extern "C" void content_catalogue_update_active_map_items(bool active)
 {

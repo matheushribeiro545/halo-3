@@ -3,7 +3,7 @@
 // or 0 to suppress).
 #pragma once
 
-#define PORT_RELEASE_VERSION "v0.10.5"
+#define PORT_RELEASE_VERSION "v0.10.6"
 #define PORT_RELEASE_MOTD_HEADER "HALO 3 UPDATED"
 #define PORT_RELEASE_MOTD_SUBTITLE "TITLE UPDATE " PORT_RELEASE_VERSION
 
@@ -13,6 +13,6 @@ typedef struct {
 } port_release_note_item;
 
 static const port_release_note_item k_port_release_notes[] = {
-    { "Controller & Profile Fix",
-      "Fixed false controller disconnect errors and blank player names on devices with long uptimes." },
+    { "DLC Map Fix",
+      "Fixed ODST Mythic DLC maps failing to load in lobbies when HD map icons are enabled." },
 };

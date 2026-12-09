@@ -49,6 +49,9 @@ enum e_game_content_type;
 #include "saved_games/content_catalogue_close.h"
 extern "C" bool content_catalogue_has_storage_device(const c_content_catalogue *catalogue);
 extern "C" bool content_catalogue_has_pending_tasks(const c_content_catalogue *catalogue);
+#if !defined(_XBOX) || defined(__clang__)
+extern "C" bool content_catalogue_is_enumerating(void);
+#endif
 
 const char *content_catalogue_build_new_saved_game_file_type_container_name(e_game_content_type content_type, char *buffer, long buffer_size);
 

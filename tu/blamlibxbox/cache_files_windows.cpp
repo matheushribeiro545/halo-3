@@ -53,6 +53,9 @@
 #include "saved_games/game_state_procs_types.h"
 #include "networking/logic/network_storage_cache_services.h"
 #include "main/loading.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "saved_games/content_catalogue.h"
+#endif
 
 // @flags /TP /O2 /Oc
 // @address 0x7db1d4 g_async_file_io_error
@@ -805,6 +808,23 @@ extern "C" bool cache_files_windows_is_external_map_path(const char *path)
     return strstr(path, ":\\") != NULL && strstr(path, cache_files_map_directory()) == NULL;
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+extern "C" bool cache_files_windows_is_copying_content_root(const char *container_name)
+{
+    if (!container_name || !container_name[0])
+        return false;
+    char active[256];
+    memcpy(active, g_cache_files_windows_pending_load.m_current_map_name.m_string, sizeof(active));
+    active[sizeof(active) - 1] = 0;
+    if (!active[0])
+        return false;
+    size_t len = strlen(container_name);
+    if (len + 2 >= sizeof(active))
+        return false;
+    return csstrnicmp(active, container_name, len) == 0 && active[len] == ':' && active[len + 1] == '\\';
+}
+#endif
+
 // @address 0x1f5ca8 cache_files_windows_get_canonical_map_path
 extern "C" void cache_files_windows_get_canonical_map_path(const char *path, c_static_string<256> *buffer)
 {
@@ -1359,6 +1379,18 @@ extern "C" bool cache_files_windows_update_map_copy()
         g_cache_files_windows_pending_load.phase = _cache_file_copy_pending;
         break;
     case _cache_file_copy_open_source:
+#if !defined(_XBOX) || defined(__clang__)
+        if (cache_files_windows_is_external_map_path(g_cache_files_windows_pending_load.m_current_map_name.m_string))
+        {
+            content_catalogue_update_active_map_items(true);
+            if (!content_catalogue_make_ready_for_path(g_cache_files_windows_pending_load.m_current_map_name.m_string, true) &&
+                content_catalogue_is_enumerating())
+            {
+                next_state = _cache_file_copy_open_source;
+                break;
+            }
+        }
+#endif
         g_cache_files_windows_pending_load.task_id = cache_files_windows_async_create_file(
             g_cache_files_windows_pending_load.m_current_map_name.m_string, _async_category_cache_files, (e_async_priority)priority,
             (s_file_handle *)&g_cache_files_windows_pending_load.source_file_handle,
@@ -1603,6 +1635,9 @@ extern "C" bool cache_files_windows_update_map_copy()
             memset(&g_cache_files_windows_pending_load.m_cached_maps[0], 0, sizeof(g_cache_files_windows_pending_load.m_cached_maps[0]));
             g_cache_files_windows_pending_load.m_current_map_name.m_string[0] = 0;
             g_cache_files_windows_pending_load.source_file_handle = (void *)-1;
+#if !defined(_XBOX) || defined(__clang__)
+            content_catalogue_update_active_map_items(true);
+#endif
             next_state = _cache_file_copy_idle;
         }
         break;
@@ -1770,6 +1805,15 @@ extern "C" void cache_files_windows_idle(void)
             xenon_game_state_globals.cached_map_level = NONE;
         }
 
+#if !defined(_XBOX) || defined(__clang__)
+        if (cache_files_windows_is_external_map_path(request->name.m_string))
+        {
+            content_catalogue_update_active_map_items(true);
+            if (!content_catalogue_make_ready_for_path(request->name.m_string, true) &&
+                content_catalogue_is_enumerating())
+                return;
+        }
+#endif
         long index = cached_map_files_find_free_map(0, 1);
         if (game_state_xenon_open_file(index, request->name.m_string))
         {

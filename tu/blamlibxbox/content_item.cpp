@@ -87,6 +87,9 @@ typedef char content_item_data_offset_check[(sizeof(void *) != 4 || ((offsetof(s
 #include "tag_files/file_reference.h"
 #include "saved_games/saved_game_files_operations.h"
 #include "saved_games/content_item_inline.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "cache/cache_files_windows.h"
+#endif
 
 __forceinline void s_content_item::block_until_finished()
 {
@@ -187,6 +190,10 @@ bool s_content_item::open(bool create, bool no_profile_transfer, long maximum_co
 {
     bool success = false;
     if (is_valid()) {
+#if !defined(_XBOX) || defined(__clang__)
+        if (is_busy())
+            block_until_finished();
+#endif
         if (!is_open()) {
             if (is_busy())
                 block_until_finished();
@@ -388,8 +395,17 @@ extern "C" void content_catalogue_close_item(c_content_catalogue *catalogue, lon
     if (content_catalogue_has_storage_device(catalogue)) {
         c_saved_game_scope_lock lock;
         s_content_item *content_item = content_catalogue_try_and_get_item(catalogue, content_item_index);
-        if (content_item != 0)
+        if (content_item != 0) {
+#if !defined(_XBOX) || defined(__clang__)
+            if (content_item->game_content_type == _game_content_type_savegame) {
+                char container_name[256];
+                content_item->get_container_full_path(container_name, sizeof(container_name), false);
+                if (cache_files_windows_is_copying_content_root(container_name))
+                    return;
+            }
+#endif
             content_item->close(synchronous);
+        }
     }
 }
 

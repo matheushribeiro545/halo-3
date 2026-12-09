@@ -98,6 +98,9 @@ struct s_xenon_game_state_globals;
 extern "C" {
 long cache_files_windows_request_map_load(const char *, long);
 void cache_files_windows_process_loading_requests(void);
+#if !defined(_XBOX) || defined(__clang__)
+bool cache_files_windows_is_copying_content_root(const char *container_name);
+#endif
 }
 
 #endif // CACHE_CACHE_FILES_WINDOWS_H
