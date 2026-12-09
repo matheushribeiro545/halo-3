@@ -614,7 +614,7 @@ PORT_MS_ABI int guide_ingame_toast_frame(unsigned int now, int drawable, guide_t
         // it pops in with Halo 3's own fanfare: a promotion's for an achievement, the party-up for an invite
         if (g_toasts.queue[0].kind == GUIDE_TOAST_INVITE)
             chime = GUIDE_SOUND_PARTY_UP;
-        else if (g_toasts.queue[0].kind == GUIDE_TOAST_ACHIEVEMENT)
+        else if (g_toasts.queue[0].kind == GUIDE_TOAST_ACHIEVEMENT || g_toasts.queue[0].kind == GUIDE_TOAST_UPDATE)
             chime = GUIDE_SOUND_RANK_UP;
     }
     g_toasts.last = now;

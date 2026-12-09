@@ -35,6 +35,9 @@
 #include "networking/network_configuration.h"
 #include "networking/online/online_constants.h"
 #include "networking/logic/network_life_cycle_session_helpers.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 // @compiler xdk6130
 // @flags /TP /O2 /Oc
 // @address 0x57e6e8 ??_Gc_http_buffer_downloader@@UAAPAXI@Z
@@ -590,6 +593,10 @@ void network_leaderboard_write_initial_stats(long session, unsigned short playli
  build_game_results(playlist,ranked,flag,mode,primary,secondary,map,time,&game);
  for (unsigned long i = 0; i < 16; i++) {
   const game_player_options *player = &options[i];
+#ifdef HALO3_BOTS_ENABLED
+  if (player->valid && bot_is_bot_xuid(player->configuration.client.xuid))
+   continue;
+#endif
   if (player->valid) build_player_results(player, &players[i]);
  }
  network_leaderboard_write_stats_internal(session,&game,players,false);

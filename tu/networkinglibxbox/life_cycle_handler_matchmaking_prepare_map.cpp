@@ -43,6 +43,9 @@ struct utf8;
 #include "networking/network_time_types.h"
 #include "game/multiplayer_game_hopper_download_storage.h"
 #include "game/multiplayer_game_hopper.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 #include "networking/network_configuration.h"
 
 typedef char prepare_map_game_downloader_offset[(sizeof(void *) != 4 || ((offsetof(s_hopper_update_globals, game_variant_downloader) == 0xf878))) ? 1 : -1];
@@ -495,7 +498,19 @@ static __forceinline void prepare_map_start_loading_countdown(
             {
                 progress->state = 1;
                 progress->current_veto_count = 0;
+#ifdef HALO3_BOTS_ENABLED
+                {
+                    long real_players = 0;
+                    for (long pi = membership->get_first_player(); pi != NONE; pi = membership->get_next_player(pi)) {
+                        const s_network_session_player *pl = membership->get_player(pi);
+                        if (pl && !bot_identifier(pl->identifier))
+                            ++real_players;
+                    }
+                    progress->max_veto_count = real_players > 0 ? real_players : membership->get_player_count();
+                }
+#else
                 progress->max_veto_count = membership->get_player_count();
+#endif
             }
         }
         else
@@ -540,6 +555,10 @@ void c_life_cycle_state_handler_matchmaking_prepare_map::update_loading(s_replic
                  peer_index = membership->get_next_peer(peer_index))
             {
                 const s_network_session_peer *peer = membership->get_peer(peer_index);
+#ifdef HALO3_BOTS_ENABLED
+                if (bot_is_virtual_peer(peer->secure_address))
+                    continue;
+#endif
                 if (peer->properties.map_id != lobby->map_id)
                 {
                     percent = 0;

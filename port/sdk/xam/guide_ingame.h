@@ -122,6 +122,7 @@ enum guide_toast_kind {
     GUIDE_TOAST_ACHIEVEMENT, // title "Achievement Unlocked", text its name, detail its gamerscore ("20 G")
     GUIDE_TOAST_INVITE,      // title "Game Invite", text who invited, hint how to accept
     GUIDE_TOAST_SIGNIN,      // online gamertag when the system sign-in dialog closes
+    GUIDE_TOAST_UPDATE,      // title "Update Available", text newer release version
 };
 
 // Room for the toasts of a whole achievement write (Halo 3 writes one user's at a time: up to 79 with ODST DLC) and

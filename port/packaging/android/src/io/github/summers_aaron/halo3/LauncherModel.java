@@ -232,6 +232,7 @@ final class LauncherModel {
             boolean incompatible = false;
             try {
                 updates.bundleHdMapIcons(data, Updates.SILENT);
+                updates.bundleNavmeshes(data, Updates.SILENT);
                 String file = pack.getAbsolutePath(), dir = data.getAbsolutePath();
                 String content = root.getAbsolutePath(), apk = app.getApplicationInfo().sourceDir;
                 long stamp = PipelinePrewarm.probe(file, dir, content, apk);
@@ -319,6 +320,7 @@ final class LauncherModel {
             DiscImport.recover(root);
             updates.bundle(root, this::progress);
             updates.bundleHdMapIcons(app.getFilesDir(), this::progress);
+            updates.bundleNavmeshes(app.getFilesDir(), this::progress);
             bundled = updates.prefs.contains("bundle");
             updates.defaultPack(root);
         }, () -> {

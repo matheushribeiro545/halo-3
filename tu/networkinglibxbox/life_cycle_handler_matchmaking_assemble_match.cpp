@@ -21,6 +21,9 @@
 #include "networking/life_cycle_session_address_state_types.h"
 #include "networking/life_cycle_qos_request_types.h"
 #include "networking/logic/life_cycle/life_cycle_handler_matchmaking_assemble_match.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 #include "networking/logic/life_cycle/life_cycle_manager.h"
 #include "networking/transport/transport_platform_types.h"
 typedef unsigned int uint;
@@ -361,6 +364,10 @@ void c_life_cycle_state_handler_matchmaking_assemble_match::update()
                 }
                 if (!(m_flag_bits.test(2)))
                 {
+#ifdef HALO3_BOTS_ENABLED
+                    if (!ready_to_start())
+                        bot_matchmaking_try_backfill_group(group, (*(c_hopper_configuration * *)&g_multiplayer_game_hopper_globals), false);
+#endif
                     if (!ready_to_start())
                         assemble_match_set_join_mode(3);
                     else
@@ -590,6 +597,10 @@ bool c_life_cycle_state_handler_matchmaking_assemble_match::continue_assembling(
     {
         const c_hopper_configuration *hopper = (*(c_hopper_configuration * *)&g_multiplayer_game_hopper_globals);
         if (network_time_since(m_start_time) / 1000 > hopper->get_gather_give_up_seconds()) {
+#ifdef HALO3_BOTS_ENABLED
+            if (bot_matchmaking_try_backfill_group(group, hopper, true))
+                return true;
+#endif
             m_flag_bits.set(6, true);
             if (!group->get_session_membership()->all_peers_established())
                 return false;

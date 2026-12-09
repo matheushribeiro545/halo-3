@@ -380,7 +380,14 @@ bool c_network_session_membership::add_peer_internal(long peer_index, e_network_
     s_transport_secure_address own_address;
     if (!transport_secure_address_get(&own_address))
         memset(&own_address, 0, sizeof(own_address));
-    if (network_session && !transport_secure_address_compare(secure_address, &own_address)) {
+    bool is_virtual_bot = false;
+#if !defined(_XBOX) || defined(__clang__)
+    is_virtual_bot = (secure_address->identifier[0] == 0x02 &&
+                      secure_address->identifier[1] == 'B' &&
+                      secure_address->identifier[2] == 'O' &&
+                      secure_address->identifier[3] == 'T');
+#endif
+    if (network_session && !is_virtual_bot && !transport_secure_address_compare(secure_address, &own_address)) {
         observer_index = network_session_membership_find_observer_channel(observer, network_session->observer_owner(), secure_address);
         if (observer_index == -1)
             observer_index = observer->allocate_observer(network_session->observer_owner(), secure_address);
@@ -436,10 +443,24 @@ extern "C" bool network_session_membership_is_synchronized(const c_network_sessi
 {
     bool result = true;
     unsigned long valid_peer_mask = membership->m_current_membership.valid_peer_mask.m_storage[0];
+#if !defined(_XBOX) || defined(__clang__)
+    for (long peer_index = (membership)->get_first_peer(); peer_index != -1;
+        peer_index = (membership)->get_next_peer(peer_index))
+    {
+        const s_transport_secure_address &addr = membership->m_current_membership.peers[peer_index].secure_address;
+        if (addr.identifier[0] == 0x02 && addr.identifier[1] == 'B' &&
+            addr.identifier[2] == 'O' && addr.identifier[3] == 'T')
+            valid_peer_mask &= ~(1ul << peer_index);
+    }
+#endif
     for (long peer_index = (membership)->get_first_peer(); peer_index != -1;
         peer_index = (membership)->get_next_peer(peer_index))
     {
         const s_network_session_peer *peer = &membership->m_current_membership.peers[peer_index];
+#if !defined(_XBOX) || defined(__clang__)
+        if (!(valid_peer_mask & (1ul << peer_index)))
+            continue;
+#endif
         if ((valid_peer_mask & ~peer->properties.connectivity.peer_probe_mask) != 0 || peer->properties.downstream_bandwidth == 0) {
             result = false;
             break;

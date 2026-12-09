@@ -124,6 +124,10 @@ if [[ -n ${HALO3_HD_MAP_ICONS_DIR:-} && -d ${HALO3_HD_MAP_ICONS_DIR:-} ]]; then
   icons_abs=$(cd "$HALO3_HD_MAP_ICONS_DIR" && pwd)
   mounts+=(-v "$icons_abs:/hd_map_icons:ro,Z")
 fi
+if [[ -n ${HALO3_NAVMESH_DIR:-} && -d ${HALO3_NAVMESH_DIR:-} ]]; then
+  nav_abs=$(cd "$HALO3_NAVMESH_DIR" && pwd)
+  mounts+=(-v "$nav_abs:/navmeshes:ro,Z")
+fi
 if [[ -n $retail ]]; then
   retail=$(cd "$(dirname "$retail")" && pwd)/$(basename "$retail")
   retail_sha=$(sha256sum "$retail" | cut -d' ' -f1)
@@ -236,6 +240,22 @@ fi
         install -m644 "$perf_pack" "$1/halo3_shaders_performance.pack"
       else
         echo "ERROR: Missing Performance shader pack: $perf_pack" >&2
+        exit 1
+      fi
+      local nav_dir="/src/tmp/mp_bots/navmeshes"
+      if [[ -d /navmeshes ]]; then nav_dir="/navmeshes"; fi
+      local nav_count=0
+      if [[ -d $nav_dir ]]; then
+        mkdir -p "$1/navmeshes"
+        for file in "$nav_dir"/*.nav; do
+          if [[ -f $file ]]; then
+            install -m644 "$file" "$1/navmeshes/"
+            nav_count=$((nav_count + 1))
+          fi
+        done
+      fi
+      if (( nav_count == 0 )) && [[ $build_type == Release ]]; then
+        echo "ERROR: Missing bot navmeshes (*.nav) in $nav_dir (set HALO3_NAVMESH_DIR or populate tmp/mp_bots/navmeshes)" >&2
         exit 1
       fi
     }
@@ -382,7 +402,7 @@ fi
           fi
         fi
         local bad_needed
-        bad_needed=$(readelf -d "$p" | awk "/\(NEEDED\)/ { gsub(/^.*\[|\].*$/, \"\"); if (\$0 != \"libc.so.6\" && \$0 != \"libm.so.6\" && \$0 != \"ld-linux-x86-64.so.2\" && \$0 != \"libpthread.so.0\" && \$0 != \"libdl.so.2\") print }")
+        bad_needed=$(readelf -d "$p" | awk "/\(NEEDED\)/ { gsub(/^.*\[|\].*$/, \"\"); if (\$0 != \"libc.so.6\" && \$0 != \"libm.so.6\" && \$0 != \"ld-linux-x86-64.so.2\" && \$0 != \"libpthread.so.0\" && \$0 != \"libdl.so.2\" && \$0 != \"libh3botnav.so\") print }")
         if [[ -n $bad_needed ]]; then
           echo "VERIFY FAIL: $b has unexpected DT_NEEDED: $bad_needed" >&2
           exit 1
@@ -410,7 +430,7 @@ fi
         echo "VERIFY FAIL: Halo3.exe must be PE32+ GUI x86-64 (got: $ltype)" >&2
         exit 1
       fi
-      local allowed_dlls="KERNEL32.dll msvcrt.dll ADVAPI32.dll bcrypt.dll ntdll.dll USER32.dll SHELL32.dll GDI32.dll comdlg32.dll ole32.dll"
+      local allowed_dlls="KERNEL32.dll msvcrt.dll ADVAPI32.dll bcrypt.dll ntdll.dll USER32.dll SHELL32.dll GDI32.dll comdlg32.dll ole32.dll h3botnav.dll"
       for rel in Halo3.exe bin/halo3.exe bin/xiso.exe bin/xex2pe.exe bin/shaderpack.exe bin/extract-odst-dlc.exe; do
         local p="$stage/$rel"
         local ptype
@@ -455,6 +475,7 @@ fi
 
       mkdir -p "$LIN_BIN_STAGE"
       cp "$odir/halo3_probe"       "$LIN_BIN_STAGE/halo3"
+      cp "$odir/libh3botnav.so" "$LIN_BIN_STAGE/"
       cp "$tdir/halo3-launcher"    "$LIN_BIN_STAGE/halo3-launcher"
       cp "$tdir/xiso"              "$LIN_BIN_STAGE/xiso"
       cp "$tdir/xex2pe"            "$LIN_BIN_STAGE/xex2pe"
@@ -480,6 +501,7 @@ fi
       mkdir -p "$dist" "$appdir/usr/bin" "$appdir/usr/share/halo3"
 
       cp "$LIN_BIN_STAGE/halo3"            "$appdir/usr/bin/halo3"
+      cp "$LIN_BIN_STAGE/libh3botnav.so" "$appdir/usr/bin/"
       cp "$LIN_BIN_STAGE/halo3-launcher"   "$appdir/usr/bin/halo3-launcher"
       cp "$LIN_BIN_STAGE/xiso"             "$appdir/usr/bin/xiso"
       cp "$LIN_BIN_STAGE/xex2pe"           "$appdir/usr/bin/xex2pe"
@@ -557,6 +579,7 @@ command=halo3-launcher
 EOF
 
       cp "$LIN_BIN_STAGE/halo3"            "$fpdir/files/bin/halo3"
+      cp "$LIN_BIN_STAGE/libh3botnav.so" "$fpdir/files/bin/"
       cp "$LIN_BIN_STAGE/halo3-launcher"   "$fpdir/files/bin/halo3-launcher"
       cp "$LIN_BIN_STAGE/xiso"             "$fpdir/files/bin/xiso"
       cp "$LIN_BIN_STAGE/xex2pe"           "$fpdir/files/bin/xex2pe"
@@ -656,6 +679,7 @@ EOF
 
       cp "$wdir/Halo3.exe"                        "$WIN_STAGE/Halo3.exe"
       cp "$odir/halo3_probe.exe"                  "$WIN_STAGE/bin/halo3.exe"
+      cp "$odir/h3botnav.dll" "$WIN_STAGE/bin/"
       cp "$wdir/xiso.exe"                         "$WIN_STAGE/bin/xiso.exe"
       cp "$wdir/xex2pe.exe"                       "$WIN_STAGE/bin/xex2pe.exe"
       cp "$wdir/shaderpack.exe"                   "$WIN_STAGE/bin/shaderpack.exe"

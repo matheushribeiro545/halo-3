@@ -17,6 +17,9 @@
 #include "networking/session/network_session.h"
 #include "cseries/crt_xdk.h"
 #include "networking/network_time_types.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 e_life_cycle_state_transition_type c_life_cycle_state_handler_matchmaking_select_host::update_for_state_transition()
 {
@@ -98,7 +101,12 @@ void c_life_cycle_state_handler_matchmaking_select_host::update()
     c_network_session *group = state_manager->get_group_session();
     if (group->is_host()) {
         update_progress();
-        if (!(flags & 1) && c_life_cycle_state_handler_start_game::check_host(group, true, &require_random_delegation, &attempted_delegation)) {
+#ifdef HALO3_BOTS_ENABLED
+        bool allow_delegation = !bot_session_has_virtual_bots(group);
+#else
+        bool allow_delegation = true;
+#endif
+        if (!(flags & 1) && c_life_cycle_state_handler_start_game::check_host(group, allow_delegation, &require_random_delegation, &attempted_delegation)) {
             if (group->established() && group->is_host() &&
                 group->get_session_membership()->leader_peer_index() != group->get_session_membership()->local_peer_index())
             {

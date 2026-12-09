@@ -63,6 +63,9 @@ extern "C" {
 #include "networking/logic/network_banhammer_controller_types.h"
 
 #include "networking/logic/logic_matchmaking_composition_data_types.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 static __forceinline void life_cycle_arbitration_flag_set(unsigned int *flags, unsigned int bit)
 {
@@ -233,6 +236,9 @@ static __forceinline bool life_cycle_arbitration_player_valid(const c_network_se
 }
 static __forceinline bool life_cycle_arbitration_guest(const unsigned __int64 *xuid)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (xuid && bot_is_bot_xuid(*xuid)) return true;
+#endif
     unsigned short high = *(const unsigned short *)xuid;
     return (high & 15) == 9 && (high & 192) != 0;
 }
@@ -260,7 +266,19 @@ bool c_life_cycle_state_handler_matchmaking_arbitration::session_membership_matc
     c_network_session *session = manager->m_group_session;
     const c_network_session_membership *membership = session->get_session_membership_for_update();
     const s_network_session_matchmaking_hopper *hopper = life_cycle_arbitration_hopper(session);
+#ifdef HALO3_BOTS_ENABLED
+    long expected_registrants = 0;
+    for (long idx = 0; idx < 16; ++idx) {
+        if (life_cycle_arbitration_player_valid(membership, idx)) {
+            const s_network_session_player *p = &membership->m_current_membership.players[idx];
+            if (!bot_is_bot_xuid(p->configuration.client.xuid))
+                ++expected_registrants;
+        }
+    }
+    if (hopper->is_ranked && expected_registrants != arbitration_result.registrant_count) {
+#else
     if (hopper->is_ranked && membership->m_current_membership.player_count != arbitration_result.registrant_count) {
+#endif
         result = false;
     } else {
         unsigned long missing_players[1];
@@ -270,6 +288,10 @@ bool c_life_cycle_state_handler_matchmaking_arbitration::session_membership_matc
         for (player_index = 0; player_index < 16; ++player_index) {
             if (life_cycle_arbitration_player_valid(membership, player_index)) {
                 const s_network_session_player *player = &membership->m_current_membership.players[player_index];
+#ifdef HALO3_BOTS_ENABLED
+                if (bot_is_bot_xuid(player->configuration.client.xuid))
+                    continue;
+#endif
                 if (hopper->is_ranked || !life_cycle_arbitration_guest(&player->configuration.client.xuid)) {
                     const s_network_session_peer *peer = &membership->m_current_membership.peers[player->peer_index];
                     unsigned __int64 machine_id = 0;
@@ -587,6 +609,10 @@ static __forceinline bool life_cycle_handler_matchmaking_arbitration_peers_regis
     bool result = true;
     for (long peer = 0; peer < 16; ++peer) {
         if ((members->m_current_membership.valid_peer_mask.get_bits_direct()[peer >> 5] & (1UL << (peer & 31))) != 0) {
+#ifdef HALO3_BOTS_ENABLED
+            if (bot_is_virtual_peer(members->m_current_membership.peers[peer].secure_address))
+                continue;
+#endif
             bool remote = true;
             if (members->m_current_membership.host_peer_index == peer)
                 remote = false;
@@ -664,7 +690,11 @@ void c_life_cycle_state_handler_matchmaking_arbitration::update()
                     disband_group_session();
                 } else if (!pick_teams_for_group_internal(true, 0)) {
                     disband_group_session();
-                } else if (!((c_network_session *)group_session)->has_multiple_potential_hosts()) {
+                } else if (!((c_network_session *)group_session)->has_multiple_potential_hosts()
+#ifdef HALO3_BOTS_ENABLED
+                    && !bot_session_has_virtual_bots(group_session)
+#endif
+                ) {
                     arbitration_flags |= 1UL << 16;
                     disband_group_session();
                 } else {
@@ -678,6 +708,10 @@ void c_life_cycle_state_handler_matchmaking_arbitration::update()
                 for (long player = (membership)->get_first_player(); player != -1;
                     player = (membership)->get_next_player(player))
                 {
+#ifdef HALO3_BOTS_ENABLED
+                    if (bot_is_bot_xuid(members->m_current_membership.players[player].configuration.client.xuid))
+                        continue;
+#endif
                     if (members->m_current_membership.players[player].configuration.client.repeated_play_coefficient == -1)
                         coefficients_ready = false;
                 }

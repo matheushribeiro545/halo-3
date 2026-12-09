@@ -12,6 +12,7 @@ import java.util.regex.*;
 
 final class Release {
     private static final Pattern VERSION = Pattern.compile("v?(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:-(\\d+)-g[0-9a-fA-F]+)?(?:-dirty)?");
+    private static final Pattern PRERELEASE_CURRENT = Pattern.compile("v?(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+))?-(?:alpha|beta|rc)(?:\\.\\d+)*(?:-(\\d+)-g[0-9a-fA-F]+)?(?:-dirty)?");
     static final Pattern SEED = Pattern.compile("pipeline_keys\\.v2\\.[0-9a-fA-F]{8}\\.bin");
     static final String CHECKSUMS = "SHA256SUMS.txt";
     static final String ARM64_APK = "Halo3-Android-arm64.apk";
@@ -20,15 +21,22 @@ final class Release {
     Asset apk, sums, apkSum;
 
     static boolean newer(String candidate, String current) {
-        Matcher a = VERSION.matcher(candidate), b = VERSION.matcher(current);
-        if (!a.matches() || !b.matches()) return false;
+        Matcher a = VERSION.matcher(candidate);
+        if (!a.matches()) return false;
+        Matcher b = VERSION.matcher(current);
+        boolean currentPre = false;
+        if (!b.matches()) {
+            b = PRERELEASE_CURRENT.matcher(current);
+            if (!b.matches()) return false;
+            currentPre = true;
+        }
         for (int i = 1; i <= 5; i++) {
             BigInteger x = new BigInteger(a.group(i) == null ? "0" : a.group(i));
             BigInteger y = new BigInteger(b.group(i) == null ? "0" : b.group(i));
             int cmp = x.compareTo(y);
             if (cmp != 0) return cmp > 0;
         }
-        return false;
+        return currentPre;
     }
 
     static URL url(String address) throws IOException {

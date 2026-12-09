@@ -16,6 +16,9 @@
 
 #include "networking/logic/life_cycle/life_cycle_handler_leaving.h"
 #include "networking/logic/life_cycle/life_cycle_handler_joining.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 
 // @address 0x3e36c8 ?update_for_state_transition@c_life_cycle_state_handler_joining@@UAA?AW4e_life_cycle_state_transition_type@@XZ
@@ -52,7 +55,12 @@ void c_life_cycle_state_handler_leaving::update()
     } else {
         if (session->disconnected()) m_leaving_41 = true;
         else if (!session->leaving_session()) {
+#ifdef HALO3_BOTS_ENABLED
+            long real_peers = bot_session_real_peer_count(session);
+            if (session->is_host() && real_peers <= 1) {
+#else
             if (session->is_host() && session->get_session_membership()->get_peer_count() <= 1) {
+#endif
                 session->get_session_parameters()->m_parameters.session_mode.set(_network_session_mode_idle);
                 m_flags |= 1;
             } else session->initiate_leave_protocol(false);
@@ -71,6 +79,21 @@ void c_life_cycle_state_handler_leaving::enter(c_life_cycle_state_handler *from_
     ((c_life_cycle_state_handler *)handler)->c_life_cycle_state_handler::enter(from_handler, 0, 0);
     handler->m_leaving_41 = *entry_flag;
     handler->m_flags = 0;
+#ifdef HALO3_BOTS_ENABLED
+    if (handler->m_leaving_41) {
+        if (squad_session && squad_session->established() && squad_session->is_host() &&
+            bot_session_real_peer_count(squad_session) > 1)
+            bot_lobby_reset_local_config();
+        else
+            bot_lobby_clear_all();
+    } else {
+        if (squad_session && squad_session->established() && squad_session->is_host() &&
+            bot_session_real_peer_count(squad_session) <= 1)
+            bot_lobby_clear_all();
+        else
+            bot_lobby_reset_local_config();
+    }
+#endif
     if (!handler->m_leaving_41) {
         long game_mode;
         if (!squad_session->disconnected() && squad_session->get_session_parameters()->m_parameters.ui_game_mode.get_allowed())

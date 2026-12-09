@@ -160,6 +160,20 @@ s_network_session_find_host c_network_session::find_good_peer_to_be_host(e_bandw
     long valid_peer_mask = membership->get_peer_valid_mask();
     if (maximum_peer_count == NONE)
         maximum_peer_count = membership->get_peer_count();
+#ifdef HALO3_BOTS_ENABLED
+    for (long p = membership->get_first_peer(); p != NONE; p = membership->get_next_peer(p))
+    {
+        if (bot_is_virtual_peer(*membership->get_peer_address(p)))
+        {
+            if (TEST_BIT(valid_peer_mask, p))
+            {
+                valid_peer_mask &= ~FLAG(p);
+                if (maximum_peer_count > 1)
+                    maximum_peer_count--;
+            }
+        }
+    }
+#endif
     if (exclude_current_host && TEST_BIT(valid_peer_mask, membership->host_peer_index()))
     {
         valid_peer_mask &= ~FLAG(membership->host_peer_index());

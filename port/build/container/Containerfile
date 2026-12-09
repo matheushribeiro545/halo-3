@@ -175,6 +175,13 @@ RUN mkdir -p /opt/appimage \
  && echo "${APPIMAGE_RT_SHA256}  /opt/appimage/runtime-x86_64" | sha256sum -c - \
  && chmod 0755 /opt/appimage/runtime-x86_64
 
+# The standalone Detour DLL uses its own C++ standard library. Only its C ABI
+# crosses into the MSVC game executable.
+RUN echo 'deb https://deb.debian.org/debian bullseye main' > /tmp/nav-packages.list \
+ && apt-get -o Dir::Etc::sourcelist=/tmp/nav-packages.list -o Dir::Etc::sourceparts=- update \
+ && apt-get -o Dir::Etc::sourcelist=/tmp/nav-packages.list -o Dir::Etc::sourceparts=- install -y --no-install-recommends g++-mingw-w64-x86-64-posix=10.2.1-6+24.2 \
+ && rm -f /tmp/nav-packages.list && rm -rf /var/lib/apt/lists/*
+
 # Record full build manifest inside the image for reproducibility audits.
 RUN { echo "# halo3 PC port unified reproducible build image (Debian 11 glibc 2.31 + LLVM 22.1.8 + MinGW-w64 13.0.0)"; \
       ldd --version | head -1; \

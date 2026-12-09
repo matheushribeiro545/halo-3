@@ -3082,6 +3082,9 @@ DWORD XSessionWriteStats(HANDLE hSession, XUID xuid, DWORD dwNumViews, const XSE
     XOVERLAPPED *pXOverlapped)
 {
     s_live_trace trace(pXOverlapped != 0 ? "XSessionWriteStats (overlapped)" : "XSessionWriteStats");
+    // Synthetic bot XUIDs ('H3BOT' prefix) never exist on Live; succeed locally without transmitting.
+    if ((xuid & 0xffffffffff000000ULL) == 0x4833424f54000000ULL)
+        return complete(pXOverlapped, ERROR_SUCCESS);
     if (!port_live_enabled())
         return complete(pXOverlapped, ERROR_NOT_LOGGED_ON);
 

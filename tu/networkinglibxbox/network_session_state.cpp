@@ -147,6 +147,14 @@ void c_network_session::change_local_state_host_established()
     change_local_state_inline(this, _network_session_state_host_established, 0, 0);
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+static inline bool network_session_state_is_virtual_bot_peer(const s_transport_secure_address &addr)
+{
+    return addr.identifier[0] == 0x02 && addr.identifier[1] == 'B' &&
+           addr.identifier[2] == 'O' && addr.identifier[3] == 'T';
+}
+#endif
+
 void c_network_session::change_local_state_host_handoff(long peer_index, bool leaving, bool option1, bool option2)
 {
     for (long peer = (&m_session_membership)->get_first_peer(); peer != -1; ) {
@@ -156,7 +164,22 @@ void c_network_session::change_local_state_host_handoff(long peer_index, bool le
             m_session_membership.remove_peer(peer);
         peer = next_peer;
     }
+#if !defined(_XBOX) || defined(__clang__)
+    long established_peer_count = 0;
+    unsigned long real_peer_mask = 0;
+    for (long peer = (&m_session_membership)->get_first_peer(); peer != -1;
+         peer = (&m_session_membership)->get_next_peer(peer)) {
+        const s_network_session_peer *p = &m_session_membership.m_current_membership.peers[peer];
+        if (network_session_state_is_virtual_bot_peer(p->secure_address))
+            continue;
+        real_peer_mask |= (1ul << peer);
+        if (p->connection_state == 8)
+            ++established_peer_count;
+    }
+    if (established_peer_count > 1) {
+#else
     if (m_session_membership.get_established_peer_count() > 1) {
+#endif
         long mode = -1;
         if ((*(c_network_session_parameters *)m_session_parameters).m_parameters.ui_game_mode.get_allowed()) mode
             = *(*(c_network_session_parameters *)m_session_parameters).m_parameters.ui_game_mode.get();
@@ -179,7 +202,11 @@ void c_network_session::change_local_state_host_handoff(long peer_index, bool le
         state.option2 = option2;
         state.handoff_mode = handoff_mode;
         if (peer_index != -1) state.peer_consideration_mask = 1 << peer_index;
+#if !defined(_XBOX) || defined(__clang__)
+        else state.peer_consideration_mask = real_peer_mask;
+#else
         else state.peer_consideration_mask = m_session_membership.get_peer_valid_mask();
+#endif
         if (leaving) state.peer_consideration_mask &= ~(1 << m_session_membership.m_local_peer_index);
         change_local_state_inline(this, _network_session_state_host_handoff, sizeof(state), &state);
     } else if (leaving) {
@@ -370,17 +397,39 @@ void c_network_session::change_local_state_host_reestablish(bool use_election, l
     state.acknowledged_peer_mask = 1 << m_session_membership.m_local_peer_index;
     state.use_election = use_election;
     state.original_host_peer_index = original_host_peer_index;
-    change_local_state_inline(this, _network_session_state_host_reestablish, sizeof(state), &state);
-    if (set_default_parameters)
-        set_default_session_parameters();
     for (long peer_index = (&m_session_membership)->get_first_peer(); peer_index != -1;
         peer_index = (&m_session_membership)->get_next_peer(peer_index))
     {
         if (peer_index != m_session_membership.m_local_peer_index) {
+#if !defined(_XBOX) || defined(__clang__)
+            if (network_session_state_is_virtual_bot_peer(m_session_membership.m_current_membership.peers[peer_index].secure_address)) {
+                m_session_membership.set_peer_connection_state(peer_index, _network_session_peer_state_established);
+                state.requested_peer_mask |= (1 << peer_index);
+                state.acknowledged_peer_mask |= (1 << peer_index);
+                const s_network_session_peer *host_peer = &m_session_membership.m_current_membership.peers[m_session_membership.m_local_peer_index];
+                s_network_session_peer *vp = &m_session_membership.m_current_membership.peers[peer_index];
+                unsigned short valid_peer_mask = (unsigned short)m_session_membership.get_peer_valid_mask();
+                vp->properties.map_content_mask = host_peer->properties.map_content_mask;
+                vp->properties.map_id = host_peer->properties.map_id;
+                vp->properties.map_status = 4;
+                vp->properties.map_progress = 100;
+                vp->properties.hopper_identifier = host_peer->properties.hopper_identifier;
+                vp->properties.connectivity.peer_connectivity_mask = valid_peer_mask;
+                vp->properties.connectivity.peer_probe_mask = valid_peer_mask;
+                vp->properties.language = host_peer->properties.language;
+                vp->properties.determinism_version = host_peer->properties.determinism_version;
+                vp->properties.determinism_compatible_version = host_peer->properties.determinism_compatible_version;
+                vp->properties.status_flags = host_peer->properties.status_flags;
+                continue;
+            }
+#endif
             m_session_membership.set_peer_connection_state(peer_index, _network_session_peer_state_rejoining);
             m_session_membership.m_current_membership.peers[peer_index].join_start_time = network_session_state_time_get();
         }
     }
+    change_local_state_inline(this, _network_session_state_host_reestablish, sizeof(state), &state);
+    if (set_default_parameters)
+        set_default_session_parameters();
     reset_local_host_state(true);
     if (m_session_membership.m_current_membership.peer_count > 1) {
         for (long peer_index = (&m_session_membership)->get_first_peer(); peer_index != -1;
@@ -462,6 +511,10 @@ __forceinline void c_network_session::network_session_state_generate_election_da
         peer = (election_membership)->get_next_peer(peer))
     {
         const s_transport_secure_address *address = election_membership->get_peer_address(peer);
+#if !defined(_XBOX) || defined(__clang__)
+        if (network_session_state_is_virtual_bot_peer(*address))
+            continue;
+#endif
         long insertion;
         for (insertion = 0; insertion < count; ++insertion) {
             if (memcmp(address, &state->peers[insertion], sizeof(*address)) < 0) break;
@@ -602,8 +655,14 @@ void c_network_session::idle_host_reestablish()
 #if !defined(_XBOX) || defined(__clang__)
         // The survivors accepted this host. Resume their match while host-quality probes refill.
         // A later normal host reassessment can still choose a better machine.
+        long real_peer_count = 0;
+        for (long peer = (&m_session_membership)->get_first_peer(); peer != -1;
+             peer = (&m_session_membership)->get_next_peer(peer)) {
+            if (!network_session_state_is_virtual_bot_peer(m_session_membership.m_current_membership.peers[peer].secure_address))
+                ++real_peer_count;
+        }
         const c_simulation_world *world = g_simulation_globals.world;
-        if (election_acknowledged && m_session_membership.get_peer_count() > 1 &&
+        if (election_acknowledged && real_peer_count > 1 &&
             get_session_parameters()->m_parameters.session_mode.get() == _network_session_mode_in_game &&
             g_simulation_globals.initialized && !g_simulation_globals.aborted &&
             g_simulation_globals.watcher && g_simulation_globals.watcher->get_session() == this &&
@@ -731,11 +790,18 @@ static __forceinline bool network_session_state_handoff_stabilized(const c_netwo
 {
     bool result = false;
     unsigned long valid_mask = m_session_membership->get_peer_valid_mask();
+#if !defined(_XBOX) || defined(__clang__)
+    for (long p = m_session_membership->get_first_peer(); p != -1; p = m_session_membership->get_next_peer(p)) {
+        if (network_session_state_is_virtual_bot_peer(m_session_membership->m_current_membership.peers[p].secure_address))
+            valid_mask &= ~(1ul << p);
+    }
+#endif
     long peer = m_session_membership->get_first_peer();
     if (peer != -1) {
         long host_peer = m_session_membership->m_current_membership.host_peer_index;
         do {
-            if (peer != host_peer && m_session_membership->m_current_membership.peers[peer].properties.connectivity.peer_connectivity_mask == valid_mask) {
+            if (peer != host_peer && (valid_mask & (1ul << peer)) &&
+                (m_session_membership->m_current_membership.peers[peer].properties.connectivity.peer_connectivity_mask & valid_mask) == valid_mask) {
                 result = true;
                 break;
             }
@@ -798,6 +864,12 @@ void c_network_session::idle_host_handoff()
             for (long peer = (&m_session_membership)->get_first_peer(); peer != -1;
                 peer = (&m_session_membership)->get_next_peer(peer))
             {
+#if !defined(_XBOX) || defined(__clang__)
+                if (network_session_state_is_virtual_bot_peer(m_session_membership.m_current_membership.peers[peer].secure_address)) {
+                    state->acknowledged_peer_mask |= 1 << peer;
+                    continue;
+                }
+#endif
                 long channel = m_session_membership.m_peer_channels[peer].observer_channel_index;
                 if (channel != -1 && m_observer->m_channel_observers[channel].state == 1)
                     state->acknowledged_peer_mask |= 1 << peer;

@@ -65,6 +65,9 @@ struct s_network_leaderboard_globals;
 
 
 #include "networking/logic/life_cycle/life_cycle_matchmaking_progress.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 
 
@@ -167,6 +170,10 @@ void c_life_cycle_state_handler_post_match::get_progress(s_life_cycle_matchmakin
         for (long peer_index = (membership)->get_first_peer(); peer_index != -1;
             peer_index = (membership)->get_next_peer(peer_index))
         {
+#ifdef HALO3_BOTS_ENABLED
+            if (bot_is_virtual_peer(progress_membership->m_current_membership.peers[peer_index].secure_address))
+                continue;
+#endif
             if ((_rotl(progress_membership->m_current_membership.peers[peer_index].properties.status_flags.get_unsafe(), 17) & 1) != 0) {
                 long player_index = life_cycle_handler_post_match_find_peer_first_player(membership, peer_index);
                 if (player_index != -1 && local_team_index == get_player_rematch_team_index(player_index)) {
@@ -277,6 +284,9 @@ void c_life_cycle_state_handler_post_match::enter(c_life_cycle_state_handler *pr
 // @address 0x3ebce8 ?exit@c_life_cycle_state_handler_post_match@@UAAXPAVc_life_cycle_state_handler@@@Z
 void c_life_cycle_state_handler_post_match::exit(c_life_cycle_state_handler *previous_handler)
 {
+#ifdef HALO3_BOTS_ENABLED
+    bot_matchmaking_clear_backfill();
+#endif
     if ((_rotl(m_flags, 28) & 1) == 0) {
         network_leaderboard_globals.refresh_pending = true;
         m_flags = m_flags | 16;

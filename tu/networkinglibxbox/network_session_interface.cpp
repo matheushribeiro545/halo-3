@@ -536,9 +536,24 @@ bool network_session_interface_get_local_user_identifier(long index, s_player_id
 // 0x8b790
 extern "C" long network_squad_session_get_peer_count(void)
 {
+#ifdef HALO3_BOTS_ENABLED
+  long peer_count = 0;
+  unsigned long peer_valid_mask = 0;
+  const s_network_session_peer *peers = 0;
+  if (network_squad_session_get_membership(0, 0, 0, 0, &peer_count, &peer_valid_mask, &peers, 0, 0, 0) && peers) {
+    long real_peers = 0;
+    for (long i = 0; i < 16; ++i) {
+      if ((peer_valid_mask & (1ul << i)) && !bot_is_virtual_peer(peers[i].secure_address))
+        ++real_peers;
+    }
+    return real_peers;
+  }
+  return peer_count;
+#else
   long peer_count = 0;
   network_squad_session_get_membership(0, 0, 0, 0, &peer_count, 0, 0, 0, 0, 0);
   return peer_count;
+#endif
 }
 
 // 0x8b7e8

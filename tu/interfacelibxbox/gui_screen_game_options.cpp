@@ -52,6 +52,9 @@
 #include "interface/c_gui_list_widget.h"
 #include "interface/c_gui_list_item_widget.h"
 #include "interface/gui_screens/game_options/game_engine_category_types.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 #include "cache/cache_files.h"
 #include "interface/sandbox_object_properties.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
@@ -112,6 +115,9 @@ public:
     virtual void get_column_names(long *const column_names, long *column_count);
     virtual bool get_integer_value(long index, long value_name, long *value);
     virtual bool get_string_id_value(long index, long value_name, long *value);
+#ifdef HALO3_BOTS_ENABLED
+    virtual bool get_text_value(long index, long value_name, c_static_wchar_string<1024> *value);
+#endif
 protected:
     virtual long get_current_item_count_internal(void);
     const s_text_value_pair *text_value_pair_try_and_get(long index) const;
@@ -130,6 +136,9 @@ public:
     virtual void get_column_names(long *const column_names, long *column_count);
     virtual bool get_element(long index, void *element, long element_size);
     virtual bool get_string_id_value(long index, long value_name, long *value);
+#ifdef HALO3_BOTS_ENABLED
+    virtual bool get_text_value(long index, long value_name, c_static_wchar_string<1024> *value);
+#endif
 protected:
     virtual long get_current_item_count_internal(void);
 
@@ -187,6 +196,10 @@ static __forceinline const s_text_value_pair *gui_screen_game_options_text_value
 // @address 0x4d31f0 ?get_integer_value@c_game_options_parameter_datasource@@UAA_NJJPAJ@Z
 bool c_game_options_parameter_datasource::get_integer_value(long index, long value_name, long *value)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (bot_game_options_is_bot_parameter(m_parameter))
+        return false;
+#endif
     bool result = false;
     if (value_name == _game_options_string_value)
     {
@@ -204,6 +217,10 @@ bool c_game_options_parameter_datasource::get_integer_value(long index, long val
 // @address 0x4d3260 ?get_string_id_value@c_game_options_parameter_datasource@@UAA_NJJPAJ@Z
 bool c_game_options_parameter_datasource::get_string_id_value(long index, long value_name, long *value)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (bot_game_options_is_bot_parameter(m_parameter))
+        return false;
+#endif
     const s_text_value_pair *pair = text_value_pair_try_and_get(index);
     bool result = false;
     if (pair)
@@ -230,8 +247,21 @@ bool c_game_options_parameter_datasource::get_string_id_value(long index, long v
     return result;
 }
 
+#ifdef HALO3_BOTS_ENABLED
+bool c_game_options_parameter_datasource::get_text_value(long index, long value_name, c_static_wchar_string<1024> *value)
+{
+    if (value && bot_game_options_is_bot_parameter(m_parameter))
+        return bot_game_options_parameter_get_text(m_parameter, index, value_name, value->m_string, 1024);
+    return false;
+}
+#endif
+
 long c_game_options_parameter_datasource::get_current_item_count_internal(void)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (bot_game_options_is_bot_parameter(m_parameter))
+        return bot_game_options_parameter_item_count(m_parameter);
+#endif
     long count;
     const s_text_value_pair_definition *definition = text_value_pair_definition_try_and_get(m_parameter);
     if (definition)
@@ -268,8 +298,17 @@ static __forceinline const s_variant_setting_edit_reference *gui_screen_game_opt
 // @address 0x4d3480 ?get_string_id_value@c_game_options_category_datasource@@UAA_NJJPAJ@Z
 bool c_game_options_category_datasource::get_string_id_value(long index, long value_name, long *value)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (bot_game_options_is_bot_category(m_category))
+        return bot_game_options_category_get_string_id(m_category, m_variant, index, value_name, value);
+#endif
     const s_variant_setting_edit_reference *reference = (m_category >= 0 && m_category < 217)
         ? gui_screen_game_options_variant_setting_edit_reference_try_and_get(m_category) : 0;
+#ifdef HALO3_BOTS_ENABLED
+    if (reference && index == reference->options.count &&
+        bot_game_options_root_extra_count(m_category) > 0)
+        return bot_game_options_root_extra_get_string_id(value_name, value);
+#endif
     bool result = false;
     if (reference && index >= 0 && index < reference->options.count)
     {
@@ -337,6 +376,22 @@ bool c_game_options_category_datasource::get_string_id_value(long index, long va
     return result;
 }
 
+#ifdef HALO3_BOTS_ENABLED
+bool c_game_options_category_datasource::get_text_value(long index, long value_name, c_static_wchar_string<1024> *value)
+{
+    if (!value)
+        return false;
+    if (bot_game_options_is_bot_category(m_category))
+        return bot_game_options_category_get_text(m_category, m_variant, index, value_name, value->m_string, 1024);
+    const s_variant_setting_edit_reference *reference = (m_category >= 0 && m_category < 217)
+        ? gui_screen_game_options_variant_setting_edit_reference_try_and_get(m_category) : 0;
+    if (reference && index == reference->options.count &&
+        bot_game_options_root_extra_count(m_category) > 0)
+        return bot_game_options_root_extra_get_text(value_name, value->m_string, 1024);
+    return false;
+}
+#endif
+
 // @address 0x4bace0 ?get_column_names@c_game_options_parameter_datasource@@UAAXQAJPAJ@Z
 void c_game_options_parameter_datasource::get_column_names(long *const column_names, long *column_count)
 {
@@ -374,11 +429,20 @@ bool c_game_options_category_datasource::get_element(long index, void *element, 
 // @address 0x4d3660 ?get_current_item_count_internal@c_game_options_category_datasource@@MAAJXZ
 long c_game_options_category_datasource::get_current_item_count_internal(void)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (bot_game_options_is_bot_category(m_category))
+        return bot_game_options_category_item_count(m_category, m_variant);
+#endif
     long count;
     const s_variant_setting_edit_reference *reference =
         (m_category >= 0 && m_category < 217) ? gui_screen_game_options_variant_setting_edit_reference_try_and_get(m_category) : 0;
     if (reference)
+    {
         count = reference->options.count;
+#ifdef HALO3_BOTS_ENABLED
+        count += bot_game_options_root_extra_count(m_category);
+#endif
+    }
     else
         count = 0;
     return count;
@@ -432,7 +496,11 @@ c_load_game_options_screen_message::c_load_game_options_screen_message(
     m_history_depth = history_depth;
     game_variant_set_from(&m_original_variant, original_variant);
     game_variant_set_from(&m_edited_variant, edited_variant);
+#ifdef HALO3_BOTS_ENABLED
+    if (history && ((m_subcategory >= 0 && m_subcategory < 217) || bot_game_options_is_bot_category(m_subcategory)))
+#else
     if (history && m_subcategory >= 0 && m_subcategory < 217)
+#endif
     {
         if (history_depth >= 0 && (unsigned long)history_depth < 16)
         {
@@ -533,23 +601,22 @@ void c_gui_screen_game_options::initialize_datasource(void)
         if (datasource->initialize(66436))
         {
             add_datasource(datasource);
-            long count = datasource->get_current_item_count();
-            for (long index = 0; index < count; index++)
+#ifdef HALO3_BOTS_ENABLED
+            if (bot_game_options_is_bot_category(interface_setting))
             {
-                s_variant_setting_option element;
-                datasource->get_element(index, &element, 60);
-                if (element.category.index == -1 && element.template_category.index == -1)
+                long pcount = bot_game_options_category_parameter_count(interface_setting, &m_original_variant);
+                for (long ordinal = 0; ordinal < pcount; ordinal++)
                 {
-                    if (element.parameter.index != -1)
+                    long bot_param = -1;
+                    long bot_ds_name = -1;
+                    if (bot_game_options_category_parameter_at(interface_setting, &m_original_variant, ordinal, &bot_param, &bot_ds_name))
                     {
-                        const s_text_value_pair_definition *definition =
-                            TAG_GET(element.parameter.group_tag, const s_text_value_pair_definition, element.parameter.index);
                         void *parameter_memory = user_interface_malloc_tracked(sizeof(c_game_options_parameter_datasource), 0, 0);
                         if (parameter_memory)
                         {
                             c_gui_data *parameter = (c_gui_data *)new (parameter_memory)
-                                c_game_options_parameter_datasource((e_game_variant_parameter)definition->parameter);
-                            if (parameter->initialize(definition->name))
+                                c_game_options_parameter_datasource((e_game_variant_parameter)bot_param);
+                            if (parameter->initialize(bot_ds_name))
                             {
                                 add_datasource(parameter);
                             }
@@ -557,6 +624,40 @@ void c_gui_screen_game_options::initialize_datasource(void)
                             {
                                 parameter->~c_gui_data();
                                 user_interface_free(parameter);
+                            }
+                        }
+                    }
+                }
+            }
+            else
+#endif
+            {
+                long count = datasource->get_current_item_count();
+                for (long index = 0; index < count; index++)
+                {
+                    s_variant_setting_option element;
+                    if (!datasource->get_element(index, &element, 60))
+                        continue;
+                    if (element.category.index == -1 && element.template_category.index == -1)
+                    {
+                        if (element.parameter.index != -1)
+                        {
+                            const s_text_value_pair_definition *definition =
+                                TAG_GET(element.parameter.group_tag, const s_text_value_pair_definition, element.parameter.index);
+                            void *parameter_memory = user_interface_malloc_tracked(sizeof(c_game_options_parameter_datasource), 0, 0);
+                            if (parameter_memory)
+                            {
+                                c_gui_data *parameter = (c_gui_data *)new (parameter_memory)
+                                    c_game_options_parameter_datasource((e_game_variant_parameter)definition->parameter);
+                                if (parameter->initialize(definition->name))
+                                {
+                                    add_datasource(parameter);
+                                }
+                                else
+                                {
+                                    parameter->~c_gui_data();
+                                    user_interface_free(parameter);
+                                }
                             }
                         }
                     }
@@ -943,6 +1044,15 @@ bool parse_current_selected_item_nugget(void *context, long value_name, wchar_t 
         result = data->get_string_id_value(element_handle, value_name, &string_id);
         if (!result)
         {
+#ifdef HALO3_BOTS_ENABLED
+            c_static_wchar_string<1024> custom_text;
+            if (data->get_text_value(element_handle, value_name, &custom_text))
+            {
+                ustrnzcpy(output, custom_text.get_string(), capacity);
+                result = true;
+                continue;
+            }
+#endif
             result = false;
             continue;
         }
@@ -1370,6 +1480,10 @@ void c_gui_screen_game_options::propagate_changes_from_newly_created_game_varian
 
 static __forceinline bool gui_screen_game_options_user_is_editing_setting(const c_gui_screen_game_options *screen)
 {
+#ifdef HALO3_BOTS_ENABLED
+    if (bot_game_options_is_bot_parameter(screen->m_editing_parameter))
+        return true;
+#endif
     return screen->m_editing_parameter >= 0 && screen->m_editing_parameter < 0x26d;
 }
 
@@ -1546,6 +1660,59 @@ bool c_gui_screen_game_options::handle_list_item_chosen(
         if (gui_screen_game_options_can_back_out(this))
         {
             long element_handle = item->get_element_handle();
+#ifdef HALO3_BOTS_ENABLED
+            long current_interface_setting = gui_screen_game_options_get_interface_setting(this);
+            if (bot_game_options_is_bot_category(current_interface_setting))
+            {
+                long child_category = -1;
+                long bot_param = -1;
+                long bot_ds_name = -1;
+                long bot_current_index = 0;
+                if (bot_game_options_is_subcategory_item(current_interface_setting, &m_original_variant, element_handle, &child_category))
+                {
+                    if (child_category != -1 && m_history_depth >= 0 && (unsigned long)m_history_depth < 16)
+                    {
+                        m_history[m_history_depth].item = element_handle;
+                        ++m_history_depth;
+                        c_load_game_options_screen_message *load_message = new (0, 0, _ui_allocation_marker_dummy) c_load_game_options_screen_message(
+                            _game_options_string_game_options,
+                            message->get_controller(),
+                            get_render_window(),
+                            m_history_item,
+                            &m_original_variant,
+                            &m_edited_variant,
+                            _game_engine_category_none,
+                            (e_game_engine_category)child_category,
+                            -1,
+                            m_history,
+                            m_history_depth);
+                        if (load_message)
+                        {
+                            load_message->m_transition_type = _screen_transition_start_menu_next;
+                            ::user_interface_messaging_post(load_message);
+                            handled = true;
+                        }
+                    }
+                }
+                else if (bot_game_options_is_parameter_item(current_interface_setting, &m_original_variant, element_handle,
+                             &bot_param, &bot_ds_name, &bot_current_index))
+                {
+                    if (gui_screen_game_options_can_edit())
+                    {
+                        if (((c_gui_list_widget *)gui_widget_get_parent_list_widget((c_gui_widget *)item))
+                                ->invoke_submenu(_game_options_string_spinner, bot_ds_name, false))
+                        {
+                            c_gui_list_widget *submenu = (c_gui_list_widget *)item->get_child_widget(_gui_list_widget, _game_options_string_spinner);
+                            if (submenu && bot_current_index >= 0)
+                                submenu->set_focused_element_handle(bot_current_index, false);
+                            m_editing_parameter = bot_param;
+                            handled = true;
+                        }
+                    }
+                }
+                break;
+            }
+#endif
             s_variant_setting_option option;
             if (data->get_element(element_handle, &option, sizeof(option)))
             {
@@ -1646,6 +1813,39 @@ bool c_gui_screen_game_options::handle_list_item_chosen(
                     }
                 }
             }
+#ifdef HALO3_BOTS_ENABLED
+            else
+            {
+                const s_variant_setting_edit_reference *reference =
+                    (current_interface_setting >= 0 && current_interface_setting < 217)
+                        ? gui_screen_game_options_variant_setting_edit_reference_try_and_get(current_interface_setting) : 0;
+                if (reference && element_handle == reference->options.count &&
+                    bot_game_options_root_extra_count(current_interface_setting) > 0 &&
+                    m_history_depth >= 0 && (unsigned long)m_history_depth < 16)
+                {
+                    m_history[m_history_depth].item = element_handle;
+                    ++m_history_depth;
+                    c_load_game_options_screen_message *load_message = new (0, 0, _ui_allocation_marker_dummy) c_load_game_options_screen_message(
+                        _game_options_string_game_options,
+                        message->get_controller(),
+                        get_render_window(),
+                        m_history_item,
+                        &m_original_variant,
+                        &m_edited_variant,
+                        _game_engine_category_none,
+                        (e_game_engine_category)bot_game_options_root_category_id(),
+                        -1,
+                        m_history,
+                        m_history_depth);
+                    if (load_message)
+                    {
+                        load_message->m_transition_type = _screen_transition_start_menu_next;
+                        ::user_interface_messaging_post(load_message);
+                        handled = true;
+                    }
+                }
+            }
+#endif
         }
         break;
     case _game_options_string_spinner:
@@ -1659,30 +1859,39 @@ bool c_gui_screen_game_options::handle_list_item_chosen(
             long handle = focused_item ? focused_item->get_element_handle() : -1;
             if (datasource)
             {
-                long template_setting = gui_screen_game_options_get_template_setting(this);
-                long editing_parameter = m_editing_parameter;
-                long parameter = template_setting != -1
-                    ? get_player_trait_parameter_from_template_parameter((e_game_engine_category)template_setting, (e_game_variant_parameter)editing_parameter)
-                    : editing_parameter;
-                e_text_value_pair_parameter_type type = c_game_variant::get_expected_game_engine_setting_parameter_type((e_game_variant_parameter)parameter);
-                switch (type)
+#ifdef HALO3_BOTS_ENABLED
+                if (bot_game_options_is_bot_parameter(m_editing_parameter))
                 {
-                case _text_value_pair_parameter_integer:
-                {
-                    long integer_value;
-                    if (datasource->get_integer_value(handle, _game_options_string_value, &integer_value)
-                        && m_original_variant.set_integer_game_engine_setting((e_game_variant_parameter)parameter, integer_value))
-                        gui_screen_game_options_set_variant_author(this, message->m_controller);
-                    break;
+                    bot_game_options_parameter_commit(m_editing_parameter, handle);
                 }
-                case _text_value_pair_parameter_string_id:
+                else
+#endif
                 {
-                    long string_id_value;
-                    if (datasource->get_string_id_value(handle, _game_options_string_value, &string_id_value)
-                        && m_original_variant.set_string_id_game_engine_setting((e_game_variant_parameter)parameter, string_id_value))
-                        gui_screen_game_options_set_variant_author(this, message->m_controller);
-                    break;
-                }
+                    long template_setting = gui_screen_game_options_get_template_setting(this);
+                    long editing_parameter = m_editing_parameter;
+                    long parameter = template_setting != -1
+                        ? get_player_trait_parameter_from_template_parameter((e_game_engine_category)template_setting, (e_game_variant_parameter)editing_parameter)
+                        : editing_parameter;
+                    e_text_value_pair_parameter_type type = c_game_variant::get_expected_game_engine_setting_parameter_type((e_game_variant_parameter)parameter);
+                    switch (type)
+                    {
+                    case _text_value_pair_parameter_integer:
+                    {
+                        long integer_value;
+                        if (datasource->get_integer_value(handle, _game_options_string_value, &integer_value)
+                            && m_original_variant.set_integer_game_engine_setting((e_game_variant_parameter)parameter, integer_value))
+                            gui_screen_game_options_set_variant_author(this, message->m_controller);
+                        break;
+                    }
+                    case _text_value_pair_parameter_string_id:
+                    {
+                        long string_id_value;
+                        if (datasource->get_string_id_value(handle, _game_options_string_value, &string_id_value)
+                            && m_original_variant.set_string_id_game_engine_setting((e_game_variant_parameter)parameter, string_id_value))
+                            gui_screen_game_options_set_variant_author(this, message->m_controller);
+                        break;
+                    }
+                    }
                 }
             }
             if (focused_item)

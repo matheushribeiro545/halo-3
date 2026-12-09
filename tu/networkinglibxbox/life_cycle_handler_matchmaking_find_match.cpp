@@ -46,6 +46,9 @@ class c_matchmaking_quality;
 
 
 #include "networking/logic/life_cycle/life_cycle_handler_matchmaking_find_match.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 // @address 0x8c447c g_network_time_globals
 
@@ -126,6 +129,19 @@ e_life_cycle_state_transition_type c_life_cycle_state_handler_matchmaking_find_m
 
 void c_life_cycle_state_handler_matchmaking_find_match::update_leaving()
 {
+#ifdef HALO3_BOTS_ENABLED
+    if ((m_update_flags.m_storage & 2) == 0 && online_get_nat_type() != _online_nat_type_strict) {
+        const c_hopper_configuration *hopper_cfg = *(const c_hopper_configuration **)&g_multiplayer_game_hopper_globals;
+        if (bot_matchmaking_should_promote_to_gather(hopper_cfg)) {
+            c_network_session *session = m_manager->m_active_squad_session;
+            c_network_session_parameters *parameters = session->get_session_parameters();
+            parameters->m_parameters.session_mode.set(_network_session_mode_matchmaking_start);
+            bool value = true;
+            parameters->m_parameters.matchmaking_suppress_progress.set(&value);
+            return;
+        }
+    }
+#endif
     if (m_update_flags.m_storage & 1) {
         if (m_seeker.get_session_search_stage() == 3 && (m_update_flags.m_storage & 4) == 0) {
             m_value = network_time_get();

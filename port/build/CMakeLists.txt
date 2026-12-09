@@ -164,12 +164,19 @@ set(halo3_system_includes
     "${HALO3_REPO}/metadata/judge-inputs"
     "${halo3_sdk_headers}")
 
+if(HALO3_PORT_ARCH MATCHES "^(x86_64|aarch64)$")
+  list(APPEND halo3_defines HALO3_BOTS_ENABLED=1)
+endif()
 file(GLOB_RECURSE halo3_units RELATIVE "${HALO3_REPO}" CONFIGURE_DEPENDS "${HALO3_REPO}/tu/*.cpp")
 list(SORT halo3_units)
+include("${HALO3_PORT}/build/bot-hooks.cmake")
 set(halo3_sources)
 foreach(unit IN LISTS halo3_units)
   set(path "${HALO3_REPO}/${unit}")
   file(STRINGS "${path}" unit_flags REGEX "^// @flags" LIMIT_COUNT 1)
+  if(HALO3_PORT_ARCH MATCHES "^(x86_64|aarch64)$" AND unit MATCHES "/(life_cycle_manager|network_session_membership|network_session_interface|network_session_parameters|network_session_host|simulation_watcher|simulation_world|player_control|damage|device_controls|game_state|players|multiplayer_game_hopper|gui_screen_pregame_lobby|gui_player_select_screen_widget|c_gui_text_widget)\\.cpp$")
+    bot_game_source("${unit}" "${path}" path)
+  endif()
   list(APPEND halo3_sources "${path}")
   # Per-unit compiler flags from the unit's `// @flags` line: /TC compiles it as C, /J makes char unsigned.
   if(unit_flags MATCHES " /TC( |$)")
@@ -196,6 +203,13 @@ configure_file("${halo3_cross_unit_inline_rsp}.new" "${halo3_cross_unit_inline_r
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HALO3_PORT}/build/cross-unit-inline.txt")
 if(halo3_cross_unit_inline)
   list(APPEND halo3_flags "@${halo3_cross_unit_inline_rsp}")
+endif()
+
+if(HALO3_PORT_ARCH STREQUAL "x86_64")
+  set_property(SOURCE "${HALO3_REPO}/tu/blamlibxbox/main_game.cpp" APPEND PROPERTY COMPILE_OPTIONS
+               -include "${HALO3_PORT}/sdk/bots/map_hook.h")
+  set_property(SOURCE "${CMAKE_BINARY_DIR}/bot-sources/tu/blamlibxbox/players.cpp" APPEND PROPERTY COMPILE_OPTIONS
+               -include "${HALO3_PORT}/sdk/bots/activation_hook.h")
 endif()
 
 add_library(halo3_game OBJECT ${halo3_sources})
@@ -335,6 +349,7 @@ endif()
 # reads and writes): built like the game, against the SDK headers. The renderer is host code (halo3_gpu).
 file(GLOB halo3_sdk_sources CONFIGURE_DEPENDS "${HALO3_PORT}/sdk/*/*.cpp")
 list(FILTER halo3_sdk_sources EXCLUDE REGEX "/sdk/d3d/(vulkan|gpu|xenos)_[^/]*\\.cpp$")
+list(FILTER halo3_sdk_sources EXCLUDE REGEX "/sdk/navmesh/")
 add_library(halo3_sdk OBJECT ${halo3_sdk_sources})
 target_compile_definitions(halo3_sdk PRIVATE ${halo3_defines})
 target_compile_options(halo3_sdk PRIVATE ${halo3_flags} "SHELL:-include ${HALO3_PORT}/sdk/runtime/port_abi.h")
@@ -343,12 +358,24 @@ target_include_directories(halo3_sdk SYSTEM PRIVATE ${halo3_system_includes})
 
 if(HALO3_PORT_TARGET MATCHES "^(android|macos)$")
   # Desktop probe builds supply these title-side hooks separately from stage 1.
-  foreach(extra IN ITEMS achievements_exit_flush guide_ingame_ui guide_menu high_hz_interpolation
-      invite_lobby start_menu_pc_settings ui_mouse)
+  foreach(extra IN ITEMS achievements_exit_flush bot_lobby campaign_bot guide_ingame_ui guide_menu high_hz_interpolation
+      invite_lobby mp_bots start_menu_pc_settings ui_mouse)
     target_sources(halo3_sdk PRIVATE "${HALO3_PORT}/probe/extra/${extra}.cpp")
   endforeach()
   target_sources(halo3_sdk PRIVATE "${HALO3_PORT}/probe/android_title.cpp")
+  target_compile_definitions(halo3_sdk PRIVATE HALO3_NO_AUTO_HOPPER=1)
   target_compile_options(halo3_sdk PRIVATE -iquote "${HALO3_PORT}/sdk")
+  # Host-ABI Detour navmesh runtime behind the PORT_MS_ABI C boundary (bot_nav_*).
+  file(GLOB halo3_detour_sources CONFIGURE_DEPENDS "${HALO3_PORT}/third_party/recastnavigation/Detour/Source/*.cpp")
+  add_library(halo3_botnav OBJECT
+    "${HALO3_PORT}/sdk/bots/navigation.cc"
+    "${HALO3_PORT}/sdk/navmesh/navmesh.cpp"
+    "${HALO3_PORT}/sdk/navmesh/query.cpp"
+    ${halo3_detour_sources})
+  target_compile_features(halo3_botnav PRIVATE cxx_std_17)
+  target_compile_definitions(halo3_botnav PRIVATE H3NAV_BUILD=1)
+  target_compile_options(halo3_botnav PRIVATE -fexceptions -fvisibility=hidden)
+  target_include_directories(halo3_botnav PRIVATE "${HALO3_PORT}/third_party/recastnavigation/Detour/Include")
   if(CMAKE_BUILD_TYPE STREQUAL "Release" OR HALO3_RELEASE_BUILD)
     target_compile_definitions(halo3_sdk PRIVATE HALO3_RELEASE_BUILD=1)
   endif()
@@ -367,7 +394,7 @@ if(HALO3_PORT_TARGET STREQUAL "android")
   set_target_properties(halo3_game halo3_sdk PROPERTIES POSITION_INDEPENDENT_CODE OFF
     C_COMPILER_LAUNCHER "${halo3_game_launcher}" CXX_COMPILER_LAUNCHER "${halo3_game_launcher}")
   set(halo3_object_list "")
-  foreach(group IN ITEMS game runtime data gpu sdk)
+  foreach(group IN ITEMS game runtime data gpu sdk botnav)
     string(APPEND halo3_object_list "$<JOIN:$<TARGET_OBJECTS:halo3_${group}>,\n>\n")
   endforeach()
   file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/android-objects.txt" CONTENT "${halo3_object_list}")
@@ -375,7 +402,7 @@ if(HALO3_PORT_TARGET STREQUAL "android")
     COMMAND "${HALO3_PORT}/build/link-stage1.sh" android "${CMAKE_BINARY_DIR}" "${HALO3_RETAIL_PE}" aarch64
       "${CMAKE_CXX_COMPILER}" "${CMAKE_CXX_COMPILER_TARGET}" "${CMAKE_SYSROOT}"
     BYPRODUCTS "${CMAKE_BINARY_DIR}/libhalo3.so"
-    DEPENDS halo3_game halo3_runtime halo3_data halo3_gpu halo3_sdk
+    DEPENDS halo3_game halo3_runtime halo3_data halo3_gpu halo3_sdk halo3_botnav
     USES_TERMINAL
     COMMENT "Linking the Android NativeActivity library")
   string(REGEX MATCH "[0-9]+$" halo3_android_api "${CMAKE_CXX_COMPILER_TARGET}")
@@ -419,7 +446,7 @@ if(HALO3_PORT_TARGET STREQUAL "macos")
   add_custom_target(halo3 ALL
     COMMAND "${HALO3_PORT}/build/link-stage1.sh" macos "${CMAKE_BINARY_DIR}" "${HALO3_RETAIL_PE}" aarch64
       "${CMAKE_C_COMPILER}" "${CMAKE_OSX_SYSROOT}" "${CMAKE_OSX_DEPLOYMENT_TARGET}"
-    DEPENDS halo3_game halo3_sdk halo3_gpu halo3_runtime halo3_data USES_TERMINAL)
+    DEPENDS halo3_game halo3_sdk halo3_gpu halo3_runtime halo3_data halo3_botnav USES_TERMINAL)
   if(CMAKE_HOST_APPLE)
     find_program(HALO3_PYTHON NAMES python3 NO_CMAKE_FIND_ROOT_PATH REQUIRED)
     add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/halo3.metallib"
@@ -434,6 +461,8 @@ endif()
 
 # Stage-1 link: a trial link lists what is undefined, port/tools/stubgen defines it, the final link makes the binary
 # (port/build/link-stage1.sh). Rerun after every change to tu/ or port/sdk.
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/compiled-objects.txt"
+  CONTENT "$<JOIN:$<TARGET_OBJECTS:halo3_game>;$<TARGET_OBJECTS:halo3_runtime>;$<TARGET_OBJECTS:halo3_data>;$<TARGET_OBJECTS:halo3_gpu>;$<TARGET_OBJECTS:halo3_sdk>,\n>\n")
 add_custom_target(halo3 ALL
   COMMAND "${HALO3_PORT}/build/link-stage1.sh" "${HALO3_PORT_TARGET}" "${CMAKE_BINARY_DIR}" "${HALO3_RETAIL_PE}" "${HALO3_PORT_ARCH}"
   DEPENDS halo3_game halo3_runtime halo3_data halo3_gpu halo3_sdk

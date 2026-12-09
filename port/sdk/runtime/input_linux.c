@@ -29,6 +29,7 @@
 #include <linux/input.h>
 #include <linux/joystick.h>
 #include <pthread.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -602,9 +603,22 @@ static int js_already_open(int js_index)
     return 0;
 }
 
+static int hardware_gamepad_disabled(void)
+{
+    static int disabled = -1;
+    if (disabled < 0) {
+        const char *w = getenv("HALO3_WINDOW");
+        const char *no_gp = getenv("HALO3_NO_GAMEPAD");
+        disabled = ((w && w[0] == '0' && w[1] == '\0') || (no_gp && no_gp[0] == '1')) ? 1 : 0;
+    }
+    return disabled;
+}
+
 // Drains pending events. Returns 0 if the device is gone.
 static int update_pad(unsigned long user)
 {
+    if (hardware_gamepad_disabled())
+        return 0;
     if (!g_pads_initialized) {
         for (unsigned long i = 0; i < PORT_INPUT_USER_COUNT; i++) {
             g_pads[i].fd = -1;

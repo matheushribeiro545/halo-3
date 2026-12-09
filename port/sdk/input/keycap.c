@@ -1,8 +1,19 @@
 #include "keycap.h"
 
+#if defined(__clang__) && __clang_major__ < 20 && defined(__ELF__)
+extern const unsigned char port_keycap_pack_data[];
+__asm__(
+    ".section .rodata.port_keycaps,\"a\",@progbits\n"
+    ".p2align 2\n"
+    "port_keycap_pack_data:\n"
+    ".incbin \"keycaps.bin\"\n"
+    ".previous\n");
+#define pack port_keycap_pack_data
+#else
 static const _Alignas(4) unsigned char pack[] = {
 #include "keycaps.inc"
 };
+#endif
 
 static unsigned read_short(const unsigned char *p)
 {

@@ -32,6 +32,9 @@
 #include "networking/transport/transport_security_types.h"
 #include "networking/transport/transport_platform_types.h"
 #include "networking/messages/network_messages_session_membership.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 struct transport_address;
 struct s_transport_secure_address;
@@ -860,6 +863,18 @@ bool c_network_session::handle_player_add(c_network_channel *network_channel, co
                     network_message_player_add->configuration.silver,
                     network_message_player_add->configuration.guest,
                     network_message_player_add->configuration.bot, 1);
+#ifdef HALO3_BOTS_ENABLED
+                if (reason == _network_join_refuse_reason_squad_full && !network_message_player_add->configuration.bot &&
+                    session->m_session_type == _network_session_type_squad &&
+                    bot_lobby_make_room_for_humans(session, 0, 1))
+                {
+                    reason = session->can_accept_player_join_request(identifier, peer, network_message_player_add->user_index,
+                        network_message_player_add->configuration.xuid,
+                        network_message_player_add->configuration.silver,
+                        network_message_player_add->configuration.guest,
+                        network_message_player_add->configuration.bot, 1);
+                }
+#endif
                 if (reason == 0)
                 {
                     membership->add_player_to_player_add_queue(identifier, peer, network_message_player_add->user_index,

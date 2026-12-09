@@ -48,6 +48,9 @@
 #include "networking/session/network_session_interface_types.h"
 #include "networking/network_configuration.h"
 #include "networking/network_configuration_types.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 // @address 0x3eb120 ?update_for_state_transition@c_life_cycle_state_handler_end_match_write_stats@@UAA?AW4e_life_cycle_state_transition_type@@XZ
 // @address 0x3eb258 ?exit@c_life_cycle_state_handler_end_match_write_stats@@UAAXPAVc_life_cycle_state_handler@@@Z
 // @address 0x3eb2b8 ?update_write_stats@c_life_cycle_state_handler_end_match_write_stats@@AAAXXZ
@@ -262,6 +265,10 @@ void c_life_cycle_state_handler_end_match_write_stats::update()
             unsigned long failed_peer_mask = 0;
             for (long peer_index = membership->get_first_peer(); peer_index != -1; peer_index = membership->get_next_peer(peer_index))
             {
+#ifdef HALO3_BOTS_ENABLED
+                if (bot_is_virtual_peer(membership->get_peer(peer_index)->secure_address))
+                    continue;
+#endif
                 if (!end_match_write_stats_peer_stats_written(*membership->get_peer(peer_index)))
                     failed_peer_mask |= 1 << peer_index;
             }

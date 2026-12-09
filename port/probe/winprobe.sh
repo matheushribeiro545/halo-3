@@ -147,17 +147,22 @@ if [ -s "$build/stage1/objects.txt" ] && grep -q 'LLVM.*bitcode' < <(file -f "$b
   lto_flags=(/opt:lldlto="$opt_level" /opt:lldltojobs="$jobs" /lldltocache:"$build/stage1/lto-cache")
 fi
 res_args=()
+nav_lib=()
+if [[ $arch == x86_64 ]]; then
+  "$repo/port/probe/build-bot-nav.sh" windows "$here"
+  nav_lib=("$here/h3botnav.lib")
+fi
 [ -n "${WINPROBE_RES:-}" ] && [ -f "$WINPROBE_RES" ] && res_args=("$WINPROBE_RES")
 if [ "$arch" = x86_64 ]; then
   lld-link /nologo /machine:x64 /subsystem:console /entry:port_entry /nodefaultlib /demangle:no \
     /force:multiple "${dbg_flags[@]}" "${lto_flags[@]}" \
-    /out:"$here/halo3_probe.exe" @"$objects" "$out/stubs.obj" "${res_args[@]}" /map:"$out/halo3.map" \
+    /out:"$here/halo3_probe.exe" @"$objects" "$out/stubs.obj" "${res_args[@]}" "${nav_lib[@]}" /map:"$out/halo3.map" \
     "$mingw/libmsvcrt.a" "$mingw/libmingwex.a" "$mingw/libkernel32.a" > "$out/link.log" 2>&1 \
     || { tail -40 "$out/link.log"; exit 1; }
 else
   lld-link /nologo /machine:x86 /subsystem:console /entry:port_entry /nodefaultlib /safeseh:no /demangle:no \
     /force:multiple /largeaddressaware "${dbg_flags[@]}" "${lto_flags[@]}" /out:"$here/halo3_probe.exe" \
-    @"$objects" "$out/stubs.obj" "${res_args[@]}" /map:"$out/halo3.map" \
+    @"$objects" "$out/stubs.obj" "${res_args[@]}" "${nav_lib[@]}" /map:"$out/halo3.map" \
     "$mingw/libmsvcrt.a" "$mingw/libmingwex.a" "$mingw/libkernel32.a" > "$out/link.log" 2>&1 \
     || { tail -40 "$out/link.log"; exit 1; }
 fi

@@ -36,6 +36,9 @@
 #include "networking/network_configuration_types.h"
 #include "networking/network_time_types.h"
 #include "networking/logic/life_cycle/life_cycle_handler_matchmaking_find_and_assemble_match_internals.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 // @address 0x8c447c g_network_time_globals
 // @address 0x3e53f8 ?get_established_peer_count@c_network_session_membership@@QBAJXZ
@@ -147,6 +150,14 @@ void c_life_cycle_state_handler_matchmaking_find_and_assemble_match::update_leav
         if (flags.test(6) && !flags.test(4)) {
             long seconds = find_assemble_network_time_since(leaving_start_time) / 1000;
             if (seconds >= g_network_configuration.stream_period) {
+#ifdef HALO3_BOTS_ENABLED
+                c_network_session *group = m_manager->m_group_session;
+                const c_hopper_configuration *hopper_cfg = *(const c_hopper_configuration **)&g_multiplayer_game_hopper_globals;
+                if (group && group->is_host() && !flags.test(5) &&
+                    bot_matchmaking_try_backfill_group(group, hopper_cfg, true)) {
+                    return;
+                }
+#endif
                 network_session_request_parameter_set_value(
                     &m_manager->m_active_squad_session->get_session_parameters()->m_parameters.matchmaking_messaging, 1);
                 squad_session_host_abort_matchmaking();
@@ -216,6 +227,13 @@ void c_life_cycle_state_handler_matchmaking_find_and_assemble_match::update_gath
             network_join_flush_join_queue();
         join->join_queue_mode = _network_join_process_queued_group_joins;
     }
+#ifdef HALO3_BOTS_ENABLED
+    if (!flags.test(4) && !flags.test(5) && !network_join_is_join_to_squad_in_progress() &&
+        join->join_queue_entry_count == 0) {
+        const c_hopper_configuration *hopper_cfg = *(const c_hopper_configuration **)&g_multiplayer_game_hopper_globals;
+        bot_matchmaking_try_backfill_group(group, hopper_cfg, false);
+    }
+#endif
     if (group_membership->get_established_peer_count() > squad->get_session_membership()->get_peer_count() ||
         (group_membership->all_peers_established() && session_has_minimum_player_count_to_start_game_in_hopper(group))) {
         if (flags.test(4))

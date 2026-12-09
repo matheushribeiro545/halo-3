@@ -29,8 +29,10 @@ stubgen=$build/tools/stubgen
   if [ "$target" = android ]; then
     cat "$build/android-objects.txt"
   else
-    find "$build/CMakeFiles/halo3_game.dir" "$build/CMakeFiles/halo3_runtime.dir" "$build/CMakeFiles/halo3_data.dir" \
-      "$build/CMakeFiles/halo3_gpu.dir" "$build/CMakeFiles/halo3_sdk.dir" -name '*.obj' -o -name '*.o'
+    obj_dirs=("$build/CMakeFiles/halo3_game.dir" "$build/CMakeFiles/halo3_runtime.dir" "$build/CMakeFiles/halo3_data.dir"
+      "$build/CMakeFiles/halo3_gpu.dir" "$build/CMakeFiles/halo3_sdk.dir")
+    [ -d "$build/CMakeFiles/halo3_botnav.dir" ] && obj_dirs+=("$build/CMakeFiles/halo3_botnav.dir")
+    find "${obj_dirs[@]}" -name '*.obj' -o -name '*.o'
   fi
 } \
   | grep -v '/CMakeFiles/[^/]*\.dir/CMakeC' \
@@ -123,7 +125,7 @@ macos)
   link() {
     local output=$1; shift
     "$macho_ld" -arch arm64 -platform_version macos "$minimum" "$sdk_version" -syslibroot "$sdk" \
-      -pie -o "$output" -filelist "$objects" "$@" -lSystem -lobjc -lc++ \
+      -pie -o "$output" -filelist "$objects" "$@" -lSystem -lobjc -lc++ -lz \
       -framework Cocoa -framework QuartzCore -framework Metal -framework CoreGraphics -framework CoreText \
       -framework GameController -framework CoreHaptics -framework AudioUnit -framework AudioToolbox -framework CoreAudio
   }
@@ -195,7 +197,7 @@ linux|android)
     link() {
       local output=$1; shift
       "$stub_compiler" --target="$stub_target" "${stub_args[@]}" -shared -static-libstdc++ -o "$output" \
-        @"$objects" "$@" -landroid -llog -laaudio -lm -ldl \
+        @"$objects" "$@" -landroid -llog -laaudio -lz -lm -ldl \
         -Wl,--no-undefined,--allow-multiple-definition,--no-dependent-libraries,-soname,libhalo3.so \
         -Wl,-z,max-page-size=16384,--build-id=sha1,--version-script="$out/hide.ver"
     }

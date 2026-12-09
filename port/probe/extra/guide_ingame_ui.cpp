@@ -2308,7 +2308,9 @@ static void draw_toast(s_frame *frame, const guide_toast *toast, const float *ca
              k_toast_gold, _text_justification_right, false);
     }
     text_line(frame, toast->title, k_font_small, tx0, y0 + 12.0f, tx1, k_line_small + 4.0f,
-              toast->kind == GUIDE_TOAST_ACHIEVEMENT ? k_toast_gold : k_toast_invite, _text_justification_left, true);
+              (toast->kind == GUIDE_TOAST_ACHIEVEMENT || toast->kind == GUIDE_TOAST_UPDATE) ? k_toast_gold
+                                                                                           : k_toast_invite,
+              _text_justification_left, true);
     text_line(frame, toast->text, k_font_body, tx0, y0 + 33.0f, tx1 - detail_width, k_line_body + 4.0f, k_white,
               _text_justification_left, false);
     if (hint)

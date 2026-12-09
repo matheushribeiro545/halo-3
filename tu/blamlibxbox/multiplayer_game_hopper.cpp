@@ -993,11 +993,21 @@ extern "C" int multiplayer_game_hopper_get_configuration_data(char *storage, voi
   if (status == multiplayer_game_hopper_download_complete && data != 0) {
     if (block->download_id != ((c_http_buffer_downloader *)storage)->m_retry_count) {
       block->data = network_blf_find_chunk_in_file((const char *)data, size, 0x6d686366, 11, _blf_file_authentication_none, (unsigned long *)&block->size);
+#ifdef HALO3_BOTS_ENABLED
+      unsigned long bot_chunk_size = 0;
+      const void *bot_chunk = network_blf_find_chunk_in_file((const char *)data, size, 0x68336274UL, 1, _blf_file_authentication_none, &bot_chunk_size);
+      bot_matchmaking_set_hopper_config_chunk(bot_chunk, bot_chunk_size);
+#endif
     }
   }
   else {
     block->data = 0;
     block->size = 0;
+#ifdef HALO3_BOTS_ENABLED
+    if (status != 1) {
+      bot_matchmaking_set_hopper_config_chunk(0, 0);
+    }
+#endif
   }
   if (out_data != 0) {
     *out_data = block->data;

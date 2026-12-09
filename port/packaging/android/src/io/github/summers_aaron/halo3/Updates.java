@@ -99,6 +99,57 @@ final class Updates {
         progress.show("Preparing HD map banners", total, total);
     }
 
+    void bundleNavmeshes(File userData, DiscImport.Progress progress) throws IOException {
+        if (userData == null) return;
+        String sha;
+        try {
+            String line = assetLine("navmeshes.sha256");
+            if (line == null) return;
+            sha = line.trim();
+            if (sha.isEmpty()) return;
+        } catch (FileNotFoundException absent) {
+            return;
+        }
+        File destDir = new File(userData, "navmeshes");
+        File stampFile = new File(destDir, ".bundle.sha256");
+        if (stampFile.isFile()) {
+            try {
+                String existing = new String(Files.readAllBytes(stampFile.toPath()), StandardCharsets.UTF_8).trim();
+                String[] existingNavs = destDir.list((d, name) -> name.endsWith(".nav"));
+                if (sha.equals(existing) && existingNavs != null && existingNavs.length > 0) return;
+            } catch (IOException ignored) {}
+        }
+        String[] entries = app.getAssets().list("navmeshes");
+        if (entries == null || entries.length == 0) return;
+        if (!destDir.isDirectory() && !destDir.mkdirs()) return;
+        int total = 0;
+        for (String name : entries) {
+            if (name.endsWith(".nav") && name.length() > 4) total++;
+        }
+        int done = 0;
+        byte[] buf = new byte[65536];
+        for (String name : entries) {
+            if (!name.endsWith(".nav") || name.length() <= 4) continue;
+            if (name.contains("/") || name.contains("\\") || name.contains("..")) continue;
+            progress.show("Preparing bot navigation meshes", done, total);
+            File outFile = new File(destDir, name);
+            File tmpFile = new File(destDir, name + ".tmp");
+            try (InputStream in = app.getAssets().open("navmeshes/" + name);
+                 OutputStream out = new FileOutputStream(tmpFile)) {
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            Files.move(tmpFile.toPath(), outFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            done++;
+        }
+        if (done > 0 && done == total) {
+            File tmpStamp = new File(destDir, ".bundle.sha256.tmp");
+            Files.write(tmpStamp.toPath(), (sha + "\n").getBytes(StandardCharsets.UTF_8));
+            Files.move(tmpStamp.toPath(), stampFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        progress.show("Preparing bot navigation meshes", total, total);
+    }
+
     private void bundlePack(File root, String name, String manifest, String bundleKey,
                             DiscImport.Progress progress) throws IOException {
         String sha;

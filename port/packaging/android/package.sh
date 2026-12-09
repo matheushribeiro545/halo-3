@@ -31,8 +31,8 @@ if [[ -z $version ]]; then
   version=$(git -C "$root" describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --match '[0-9]*.[0-9]*.[0-9]*' --exclude '*-*') ||
     { echo "Set HALO3_VERSION or provide a VERSION file or a reachable release tag." >&2; exit 1; }
 fi
-if [[ ! $version =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9]+-g[0-9a-fA-F]+)?$ ]]; then
-  echo "Invalid Android release version: $version (expected vMAJOR.MINOR.PATCH[.HOTFIX] or git describe)" >&2
+if [[ ! $version =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-(alpha|beta|rc)(\.[0-9]+)*)?(-[0-9]+-g[0-9a-fA-F]+)?$ ]]; then
+  echo "Invalid Android release version: $version (expected vMAJOR.MINOR.PATCH[.HOTFIX][-(alpha|beta|rc).N] or git describe)" >&2
   exit 1
 fi
 code=${HALO3_ANDROID_VERSION_CODE:-}
@@ -115,11 +115,30 @@ if [[ -n $hd_icons_dir && -d $hd_icons_dir ]]; then
     mv "$stage/assets/hd_map_icons_webp/hd_map_icons.sha256" "$stage/assets/hd_map_icons.sha256"
   fi
 fi
+nav_dir=${HALO3_NAVMESH_DIR-"$root/tmp/mp_bots/navmeshes"}
+nav_count=0
+if [[ -n $nav_dir && -d $nav_dir ]]; then
+  mkdir -p "$stage/assets/navmeshes"
+  for nav in "$nav_dir"/*.nav; do
+    [[ -f $nav ]] || continue
+    cp "$nav" "$stage/assets/navmeshes/"
+    nav_count=$((nav_count + 1))
+  done
+  if (( nav_count > 0 )); then
+    (cd "$stage/assets/navmeshes" && LC_ALL=C ls -1 *.nav | xargs sha256sum | sha256sum | awk '{print $1}' > "$stage/assets/navmeshes.sha256")
+  else
+    rmdir "$stage/assets/navmeshes"
+  fi
+fi
+if (( nav_count == 0 )) && { (( release )) || [[ -n ${HALO3_NAVMESH_DIR:-} ]]; }; then
+  echo "Required bot navmeshes (*.nav) are missing in: $nav_dir" >&2
+  exit 1
+fi
 
 "$tools/aapt2" compile --dir "$here/res" -o "$stage/resources.zip"
 "$tools/aapt2" link --manifest "$here/AndroidManifest.xml" --java "$stage/generated" \
   "${debug[@]}" --version-name "$version" --version-code "$code" --min-sdk-version "$minimum_api" \
-  --target-sdk-version "$target_api" -I "$platform" -A "$stage/assets" -0 pack -0 webp \
+  --target-sdk-version "$target_api" -I "$platform" -A "$stage/assets" -0 pack -0 webp -0 nav \
   -o "$stage/unsigned.apk" "$stage/resources.zip"
 sources=("$here"/src/io/github/summers_aaron/halo3/*.java "$stage"/generated/io/github/summers_aaron/halo3/R.java)
 "$jdk/bin/javac" -J-Djava.io.tmpdir="$TMPDIR" --release 8 -encoding UTF-8 -Xlint:all -Werror \
@@ -147,6 +166,12 @@ if [[ -d "$stage/assets/hd_map_icons_webp" ]]; then
   for asset in "$stage"/assets/hd_map_icons_webp/*.webp; do
     [[ -f $asset ]] || continue
     unzip -p "$stage/signed.apk" "assets/hd_map_icons_webp/$(basename "$asset")" | cmp - "$asset"
+  done
+fi
+if [[ -d "$stage/assets/navmeshes" ]]; then
+  for asset in "$stage"/assets/navmeshes/*.nav; do
+    [[ -f $asset ]] || continue
+    unzip -p "$stage/signed.apk" "assets/navmeshes/$(basename "$asset")" | cmp - "$asset"
   done
 fi
 mv "$stage/signed.apk" "$stage/$apk"

@@ -107,6 +107,9 @@ class c_network_session_manager;
 
 #include "networking/session/network_session_parameter_payload_types.h"
 #include "networking/session/network_session_parameter_session_types.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 #include "networking/session/network_session_parameters_generic.h"
 #include "networking/session/network_session_parameters.h"
 #include "networking/session/network_session_parameters_generic.h"
@@ -1068,6 +1071,13 @@ void c_network_session::peer_request_player_add(long user_index, const s_player_
                     long local_peer_index = m_session_membership.m_local_peer_index;
                     e_network_join_refuse_reason refuse_reason = can_accept_player_join_request(identifier, local_peer_index, user_index,
                         configuration->xuid, configuration->silver, configuration->guest, configuration->bot, true);
+#ifdef HALO3_BOTS_ENABLED
+                    if (refuse_reason == _network_join_refuse_reason_squad_full && !configuration->bot &&
+                        bot_lobby_make_room_for_humans(this, 0, 1)) {
+                        refuse_reason = can_accept_player_join_request(identifier, local_peer_index, user_index,
+                            configuration->xuid, configuration->silver, configuration->guest, configuration->bot, true);
+                    }
+#endif
                     if (refuse_reason != 0) {
                         m_local_user_player_add[user_index].refuse_reason = refuse_reason;
                         m_session_membership.remove_player_from_player_add_queue(identifier);
@@ -1523,6 +1533,20 @@ static __forceinline bool network_session7_player_identifier_is_valid(const s_pl
 void c_network_session::join_accept(const s_network_session_join_request *join_request, const transport_address *address)
 {
     e_network_join_refuse_reason result = can_accept_join_request(join_request);
+#ifdef HALO3_BOTS_ENABLED
+    if (result == _network_join_refuse_reason_squad_full && is_host() && m_session_type == _network_session_type_squad) {
+        long joining_players = 0;
+        for (long jp = 0; jp < join_request->joining_peer_count; ++jp) {
+            for (long u = 0; u < 4; ++u) {
+                long pi = join_request->joining_peers[jp].player_indices[u];
+                if (pi != -1 && network_session7_player_identifier_is_valid(&join_request->joining_players[pi].player_identifier))
+                    ++joining_players;
+            }
+        }
+        if (joining_players > 0 && bot_lobby_make_room_for_humans(this, join_request->joining_peer_count, joining_players))
+            result = can_accept_join_request(join_request);
+    }
+#endif
     long peer;
     for (peer = 0; !result && peer < join_request->joining_peer_count; peer++) {
         const s_network_session_join_request_peer *request_peer = &join_request->joining_peers[peer];

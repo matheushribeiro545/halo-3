@@ -54,6 +54,9 @@
 #include "networking/logic/logic_matchmaking_composition_data_types.h"
 #include "networking/logic/logic_matchmaking_composition.h"
 #include "game/game_achievements_types.h"
+#ifdef HALO3_BOTS_ENABLED
+#include "../../port/sdk/bots/session.h"
+#endif
 
 // @compiler xdk6130
 // @flags /TP /O2 /Oc
@@ -389,6 +392,13 @@ void c_life_cycle_state_handler_matchmaking_start::enter(c_life_cycle_state_hand
     m_desperation_search_count = 0;
     m_entry_data = *(const s_matchmaking_start_data *)data;
     m_search_count = 0;
+#ifdef HALO3_BOTS_ENABLED
+    if (squad->is_host() && from &&
+        from->get_state() != _life_cycle_state_matchmaking_find_match &&
+        from->get_state() != _life_cycle_state_matchmaking_find_and_assemble_match) {
+        bot_matchmaking_reset_search_timer();
+    }
+#endif
     if (squad->is_host()) {
         c_network_session_parameters *parameters = squad->get_session_parameters();
         if (m_entry_data.initial_session_search_count == 0) {
