@@ -409,7 +409,7 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
         if (request == INSTALL_PERMISSION) {
             installGranted = getPackageManager().canRequestPackageInstalls() && requestedTag != null;
             changed(false);
-        } else if (request >= LauncherModel.ISO && request <= LauncherModel.PACK &&
+        } else if ((request >= LauncherModel.ISO && request <= LauncherModel.PACK || request == LauncherModel.DRIVER) &&
                 result == RESULT_OK && data != null && data.getData() != null) model.importDocument(request, data.getData());
     }
     private void showError(String text) {

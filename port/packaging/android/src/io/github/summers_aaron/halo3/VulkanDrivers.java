@@ -1,14 +1,19 @@
 package io.github.summers_aaron.halo3;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
+import android.net.Uri;
 import android.system.ErrnoException;
 import android.system.Os;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipInputStream;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -20,6 +25,7 @@ final class VulkanDrivers {
     // Order matches env(): driver directory, library name, hook directory, adrenotools tmp, Mesa shader cache.
     static final String[] KEYS = {"HALO3_VULKAN_DRIVER", "HALO3_VULKAN_DRIVER_LIB", "HALO3_VULKAN_HOOKS",
                                   "HALO3_VULKAN_TMP", "HALO3_VULKAN_CACHE"};
+    private static final long MAX_IMPORT_BYTES = 256L << 20;
     private static final String HOOK_ASSETS = "adrenotools/hooks", HOOK_STAMP = "adrenotools/hooks.sha256";
 
     static final class Driver {
@@ -63,6 +69,63 @@ final class VulkanDrivers {
             if (new File(dir, driver.libraryName).isFile()) return driver;
         } catch (IOException ignored) {}
         throw new IOException("The Vulkan driver \"" + folder + "\" is missing. Choose System driver in Settings.");
+    }
+
+    // Extracts an AdrenoTools zip into drivers/<sanitized name>/ and returns the driver name. The zip is user input
+    // carrying native code: entries must stay inside the import folder, the total size is capped, and a failed import
+    // leaves nothing behind.
+    static String importZip(Context context, ContentResolver resolver, Uri uri) throws IOException {
+        File root = root(context), tmp = new File(root, ".import.tmp");
+        deleteTree(tmp);
+        if (!tmp.mkdirs()) throw new IOException("Cannot create " + tmp);
+        try {
+            String base = tmp.getCanonicalPath() + File.separator;
+            long extracted = 0;
+            byte[] buffer = new byte[65536];
+            try (InputStream raw = resolver.openInputStream(uri)) {
+                if (raw == null) throw new IOException("Cannot open the driver package.");
+                ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw));
+                for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+                    String name = entry.getName();
+                    if (name.contains("..") || name.contains("\\") || name.startsWith("/"))
+                        throw new IOException("Invalid driver package: unsafe file path.");
+                    File target = new File(tmp, name);
+                    if (!target.getCanonicalPath().startsWith(base)) throw new IOException("Invalid driver package: unsafe file path.");
+                    if (entry.isDirectory()) { mkdirs(target); continue; }
+                    mkdirs(target.getParentFile());
+                    try (OutputStream out = new FileOutputStream(target)) {
+                        for (int n; (n = zip.read(buffer)) > 0; ) {
+                            extracted += n;
+                            if (extracted > MAX_IMPORT_BYTES) throw new IOException("Invalid driver package: larger than 256 MiB.");
+                            out.write(buffer, 0, n);
+                        }
+                    }
+                }
+            } catch (ZipException e) {
+                // Android 14+ rejects unsafe entry names inside ZipInputStream itself.
+                throw new IOException("Invalid driver package: unsafe file path.");
+            }
+            File meta = new File(tmp, "meta.json");
+            if (!meta.isFile()) throw new IOException("Invalid driver package: meta.json is missing.");
+            Driver driver = read(tmp);
+            if (!new File(tmp, driver.libraryName).isFile())
+                throw new IOException("Invalid driver package: " + driver.libraryName + " is missing.");
+            String folder = driver.name.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (folder.length() > 64) folder = folder.substring(0, 64);
+            if (folder.startsWith(".")) folder = "_" + folder;
+            File dir = new File(root, folder);
+            deleteTree(dir);
+            Files.move(tmp.toPath(), dir.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            return driver.name;
+        } finally {
+            deleteTree(tmp);
+        }
+    }
+
+    static void deleteTree(File file) throws IOException {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        Files.deleteIfExists(file.toPath());
     }
 
     static Driver read(File dir) throws IOException {
