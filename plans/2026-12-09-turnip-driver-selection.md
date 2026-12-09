@@ -98,7 +98,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
   Expected: os de SYNC e BUILD. Se falhar num `#embed` de keycaps (`port/sdk/input/keycap.c`), **pergunte ao dev**:
   é um workaround de uma sessão anterior.
 
-- [ ] **Passo 3: Instalar e registrar o baseline.**
+- [x] **Passo 3: Instalar e registrar o baseline.** *(Baseline: `vulkan: using Adreno (TM) 740 (... Vulkan 1.3.128, vendor=0x5143, driver=8/0x802a4000, ...)`.)*
 
   Rodar: COPY, INSTALL, `adb logcat -c`, abrir o jogo no aparelho até o menu, LOG.
   Expected: `Success` e uma linha com `driver=8/`. Copie a linha para cá: `<baseline>`.
@@ -249,7 +249,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   `docker run --rm -v $VOL:/src $IMG bash -c 'llvm-readelf -d /src/build-pc/android/libhalo3_settings.so | grep NEEDED'`
   Expected: nenhuma linha com `libvulkan.so`.
 
-- [ ] **Passo 3: Regressão rápida.** *(Adiado para a sessão no aparelho, junto da Tarefa 6.)* COPY, INSTALL, abrir o launcher e tocar Play.
+- [x] **Passo 3: Regressão rápida.** *(Coberta pelo CA-5: `driver=8/` com o probe por dlopen.)* COPY, INSTALL, abrir o launcher e tocar Play.
   Expected: o launcher mostra cache hit ou "Preparing graphics...", sem erro de GPU, e o LOG mostra `driver=8/`.
 
 ### Tarefa 5: Seleção no launcher e repasse ao `:game`
@@ -518,7 +518,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 
   Sem troca de driver, o fluxo fica como hoje.
 
-- [ ] **Passo 3: Compilar e conferir visualmente.** *(Build verde. Conferência visual na sessão do aparelho, Tarefa 12.)*
+- [x] **Passo 3: Compilar e conferir visualmente.** *(Build verde; o dev conferiu a tela no CA-1.)*
 
   Rodar: SYNC, BUILD, COPY, INSTALL. Abra Settings no aparelho e rode
   `adb exec-out screencap -p > $OUT/settings.png`.
@@ -565,22 +565,22 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   `adb shell am force-stop $PKG && adb shell "run-as $PKG sh -c 'rm -rf no_backup/drivers/turnip-r2 && sed -i \"/vulkanDriver/d\" shared_prefs/launcher.xml && ls no_backup/drivers 2>&1; grep -c vulkanDriver shared_prefs/launcher.xml'"`
   Expected: `drivers` vazio (ou inexistente) e `0`. Depois SYNC, BUILD, COPY, INSTALL com os seus Expected.
 
-- [ ] **CA-1:** abrir Settings.
+- [x] **CA-1:** *(✅ 2026-12-09 — o dev confirmou o seletor e o botão.)* abrir Settings.
   Expected: "Vulkan driver" = "System driver" e o botão "Import driver".
-- [ ] **CA-2:** `adb push <zip do r2> /sdcard/Download/` (Expected: `1 file pushed`) → "Import driver" → escolher o zip.
+- [x] **CA-2:** *(✅ r2 e r2-8G2-OneUI importados (`no_backup/drivers/Mesa_Turnip_v27.0.0-20261126-r2*`).)* `adb push <zip do r2> /sdcard/Download/` (Expected: `1 file pushed`) → "Import driver" → escolher o zip.
   Expected: a mensagem `Driver "<name>" imported...` e o driver no seletor.
-- [ ] **CA-3:** selecionar o Turnip, Save, `adb logcat -c`, Play.
+- [x] **CA-3:** *(✅ prewarm e jogo com `driver=18/0x06863063` (Turnip, Vulkan 1.4.368), sem `ignoring pipeline cache`; o Mesa cache gravou 29 MB.)* selecionar o Turnip, Save, `adb logcat -c`, Play.
   Expected: "Preparing graphics..." → o jogo abre → LOG com `driver=18/`.
-- [ ] **CA-4:** uma missão de campanha e uma partida de multiplayer no Performance pack.
+- [x] **CA-4:** *(✅ o dev confirmou texturas e personagens ok. Nota: com o aparelho a 40 °C (Thermal Status 2), o Turnip ficou um pouco abaixo do driver do sistema, e o prewarm levou 13,6 s contra 7,6 s.)* uma missão de campanha e uma partida de multiplayer no Performance pack.
   Expected: sem texturas ausentes nem personagens transparentes. O dev confirma.
-- [ ] **CA-5:** "System driver", Save, `adb logcat -c`, Play.
+- [x] **CA-5:** *(✅ de volta a `system`: prewarm recompilou e o jogo voltou a `driver=8/0x802a4000`.)* "System driver", Save, `adb logcat -c`, Play.
   Expected: "Preparing graphics..." de novo → LOG com `driver=8/`.
-- [ ] **CA-6:** com o Turnip selecionado, rode
+- [x] **CA-6:** *(✅ `.so` apagado com o Turnip selecionado: erro de driver ausente, nenhum `vulkan: using` no log e nenhum processo `:game`.)* com o Turnip selecionado, rode
   `adb shell "run-as $PKG sh -c 'rm no_backup/drivers/<pasta>/<libraryName> && echo RM-OK'"` (Expected: `RM-OK`) e
   toque Play.
   Expected: erro com `The Vulkan driver "<pasta>" is missing. Choose System driver in Settings.` e o jogo não abre.
   Reimporte o zip depois.
-- [ ] **CA-7:** gere os 4 zips inválidos.
+- [x] **CA-7:** *(✅ os 4 zips foram rejeitados com mensagens diferentes; `drivers/` sem `bad` nem `.import.tmp`.)* gere os 4 zips inválidos.
 
   Rodar:
   ```
@@ -600,11 +600,11 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   Expected: os 4 zips listados e `4 files pushed`. Importe cada um pelo app.
   Expected: os 4 rejeitados com mensagem. Depois
   `adb shell "run-as $PKG sh -c 'ls -a no_backup/drivers'"` não mostra `bad` nem `.import.tmp`.
-- [ ] **CA-8:** com o jogo em segundo plano (Home durante a partida), abra o launcher → Settings → troque o driver →
+- [ ] **CA-8:** *(⏭️ não verificado no aparelho, por decisão do dev (risco baixo: no pior caso a troca só vale depois de fechar o jogo; o código passou pela revisão final).)* com o jogo em segundo plano (Home durante a partida), abra o launcher → Settings → troque o driver →
   Save.
   Expected: aparece o aviso; com Continue, `adb shell "ps -A | grep $PKG:game"` não retorna nada. `adb logcat -c`,
   Play, LOG mostra o driver novo.
-- [ ] **CA-9:** sem fechar o launcher, importe o zip do **r3** (`gh release download v27.0.0-20261126-r3 -R The412Banner/Banners-Turnip -p '*.zip'`)
+- [x] **CA-9:** *(✅ reimportar o r2 às 11:58:06 disparou novo "Preparing graphics..." (13,8 s) na mesma sessão.)* sem fechar o launcher, importe o zip do **r3** (`gh release download v27.0.0-20261126-r3 -R The412Banner/Banners-Turnip -p '*.zip'`)
   ou o mesmo r2 de novo, e toque Play.
   Expected: "Preparing graphics..." roda de novo.
 
