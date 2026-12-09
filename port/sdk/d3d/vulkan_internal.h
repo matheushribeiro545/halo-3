@@ -505,7 +505,7 @@ struct s_vulkan_backend {
     uint32_t geometry;         /* geometryShader is on */
     uint32_t clip_distance;    /* shaderClipDistance is on */
     bool xenos_scalar_addresses; /* lower packed address casts for the Qualcomm shader compiler */
-    bool vertex_bind_resets_raster; /* the driver drops dynamic cull/front face when vertex buffers are bound */
+    bool vertex_bind_resets_raster; /* the driver drops dynamic raster state when vertex buffers are bound */
     bool raster_restate_pending;    /* vertex buffers were bound since the last draw (vertex_bind_resets_raster) */
     uint32_t xenos_requested;  /* the creator asked for them */
     bool xenos_abi6_supported;
@@ -885,6 +885,12 @@ inline void prepare_draw(s_vulkan_backend *backend, VkCommandBuffer command_buff
                                                backend->dynamic_state.cull_mode);
             backend->commands.emit_set_dyn_u32(command_buffer, s_vulkan_command_stream::k_dyn_front_face,
                                                backend->dynamic_state.front_face);
+            // The depth bias enable shares the hardware register with both; losing it makes decals z-fight.
+            backend->commands.emit_set_dyn_u32(command_buffer, s_vulkan_command_stream::k_dyn_depth_bias_enable,
+                                               backend->dynamic_state.depth_bias_enable);
+            if (backend->dynamic_state.depth_bias_enable && (backend->dynamic_valid & k_dynamic_depth_bias) != 0)
+                backend->commands.emit_set_depth_bias(command_buffer, backend->dynamic_state.depth_bias_constant,
+                                                      backend->dynamic_state.depth_bias_slope);
         }
     }
     backend->pass_writes |= backend->draw_writes;
