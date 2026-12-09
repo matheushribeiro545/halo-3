@@ -465,13 +465,14 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
             }
             String original = selected;
             Spinner shader = choice(form, "Shader pack", selected, packs.keySet().toArray(new String[0]));
-            Map<String, String> drivers = new LinkedHashMap<>();
+            Map<String, String> drivers = new LinkedHashMap<>(); // label -> folder; labels are made unique
             drivers.put("System driver", VulkanDrivers.SYSTEM);
             String driverFolder = VulkanDrivers.selectedFolder(model.updates.prefs);
             String driverLabel = driverFolder == null ? "System driver" : driverFolder;
             for (VulkanDrivers.Driver d : VulkanDrivers.installed(this)) {
-                drivers.put(d.name, d.dir.getName());
-                if (d.dir.getName().equals(driverFolder)) driverLabel = d.name;
+                String label = drivers.containsKey(d.name) ? d.name + " (" + d.dir.getName() + ")" : d.name;
+                drivers.put(label, d.dir.getName());
+                if (d.dir.getName().equals(driverFolder)) driverLabel = label;
             }
             // A selected driver that is gone keeps its folder name as label, so saving does not silently drop it.
             if (!drivers.containsKey(driverLabel)) drivers.put(driverLabel, driverFolder);
