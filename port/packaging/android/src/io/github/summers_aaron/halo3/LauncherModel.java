@@ -12,7 +12,8 @@ import java.util.concurrent.*;
 // Owned by the launcher process. A picker, rotation or new shortcut activity
 // can reconnect to an import without duplicating its file or network workers.
 final class LauncherModel {
-    static final int ISO = 1, TREE = 2, ODST = 3, PACK = 4;
+    // 5 is Halo3LauncherActivity.INSTALL_PERMISSION.
+    static final int ISO = 1, TREE = 2, ODST = 3, PACK = 4, DRIVER = 6;
     private static LauncherModel instance;
     static LauncherModel get(Context context) {
         if (instance == null) instance = new LauncherModel(context);
@@ -39,6 +40,7 @@ final class LauncherModel {
     private boolean bundled;
     private Uri pendingDocument;
     private int pendingKind;
+    private String importedDriver;
     private LauncherModel(Context context) {
         app = context.getApplicationContext();
         updates = new Updates(app);
@@ -348,6 +350,12 @@ final class LauncherModel {
             pendingDocument = uri;
             pendingKind = kind;
             if (!busy) prepare();
+            return;
+        }
+        if (kind == DRIVER) {
+            job("Reading selected driver", true,
+                    () -> importedDriver = VulkanDrivers.importZip(app, app.getContentResolver(), uri),
+                    () -> message = "Driver \"" + importedDriver + "\" imported. Select it in Settings.");
             return;
         }
         job("Reading selected document", true, () -> {

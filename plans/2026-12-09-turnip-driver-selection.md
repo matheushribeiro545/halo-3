@@ -455,7 +455,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 - Alterar: `LauncherModel.java:15` (`DRIVER = 6`), `:339-357` (`importDocument`)
 - Alterar: `Halo3LauncherActivity.java:413` (`onActivityResult`)
 
-- [ ] **Passo 1: `VulkanDrivers.importZip(Context, ContentResolver, Uri)` devolve o `name` do driver.**
+- [x] **Passo 1: `VulkanDrivers.importZip(Context, ContentResolver, Uri)` devolve o `name` do driver.**
   - Apague `root/.import.tmp` se existir, recrie, e leia o zip por `ZipInputStream`.
   - Pule entradas de diretório (`isDirectory()`) e crie as pastas-pai das demais.
   - Rejeite com `IOException` e mensagem clara:
@@ -471,7 +471,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
     Se a pasta já existir, apague-a recursivamente e mova `.import.tmp` para ela com `Files.move(..., ATOMIC_MOVE)`.
   - No `finally`, apague `.import.tmp` recursivamente. Falha nunca deixa nada em `drivers/` (CA-7).
 
-- [ ] **Passo 2: Ligar ao fluxo de import.**
+- [x] **Passo 2: Ligar ao fluxo de import.**
   - `LauncherModel`: `static final int ISO = 1, TREE = 2, ODST = 3, PACK = 4, DRIVER = 6;`. O 5 já é
     `INSTALL_PERMISSION` em `Halo3LauncherActivity.java:24`.
   - Em `importDocument` (`:339-357`), trate `DRIVER` **antes** de chamar `job(...)` com um `job` próprio: o lambda
@@ -482,7 +482,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
     `(request >= LauncherModel.ISO && request <= LauncherModel.PACK || request == LauncherModel.DRIVER)`.
     `pick` (`:388-395`) já trata qualquer `kind` diferente de `TREE` como documento.
 
-- [ ] **Passo 3: Compilar.**
+- [x] **Passo 3: Compilar.**
 
   Rodar: SYNC, BUILD.
   Expected: os de BUILD.
