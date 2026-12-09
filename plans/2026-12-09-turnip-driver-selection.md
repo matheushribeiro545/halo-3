@@ -1,4 +1,5 @@
 Card: — (projeto pessoal, sem board)
+Status: implementado — aguardando publicação
 
 # Seleção de driver Vulkan (Turnip) no Android — Plano
 
@@ -363,7 +364,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   Expected: a contagem não cresce a cada abertura. Se crescer, limpe o tmp no `prepareHooks` (Tarefa 5) antes de
   seguir.
 
-- [ ] **Passo 6: Voltar ao sistema.**
+- [x] **Passo 6: Voltar ao sistema.** *(Substituído pelo CA-5, já pela UI.)*
 
   Rodar:
   `adb shell am force-stop $PKG && adb shell "run-as $PKG sh -c 'sed -i \"s#<string name=\\\"vulkanDriver\\\">turnip-r2</string>##\" shared_prefs/launcher.xml && grep -c vulkanDriver shared_prefs/launcher.xml'"`
