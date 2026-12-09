@@ -531,23 +531,24 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 **Atende:** CA-10
 **Arquivos:** nenhum.
 
-- [ ] **Passo 1: Ramo Linux de `vulkan_host_linux.c`.**
+- [x] **Passo 1: Ramo Linux de `vulkan_host_linux.c`.**
 
   Rodar: `docker run --rm -v $REPO:/host:ro $PCIMG clang -fsyntax-only -x c /host/port/sdk/runtime/vulkan_host_linux.c; echo exit=$?`
   Expected: `exit=0`.
 
-- [ ] **Passo 2: Ramo macOS.**
+- [x] **Passo 2: Ramo macOS.**
 
   Rodar: `clang -fsyntax-only -x c $REPO/port/sdk/runtime/vulkan_host_linux.c; echo exit=$?`
   Expected: `exit=0`.
 
-- [ ] **Passo 3: `vulkan_backend.cpp` só muda no Android.**
+- [x] **Passo 3: `vulkan_backend.cpp` só muda no Android.** *(O bloco novo é `#ifdef __ANDROID__ … #else <original> #endif`;
+  as linhas originais ficaram intactas.)*
 
   Rodar: `git -C $REPO diff -U0 master -- port/sdk/d3d/vulkan_backend.cpp`
   Expected: cada hunk está entre `#elif defined(__ANDROID__)` e o `#else`/`#endif` seguinte, sem linha alterada nos
   ramos `_WIN32` e padrão.
 
-- [ ] **Passo 4: Conjunto de arquivos.**
+- [x] **Passo 4: Conjunto de arquivos.**
 
   Rodar: `git -C $REPO status --short`
   Expected: só os arquivos listados nas Tarefas 2 a 10, mais `port/third_party/libadrenotools/`, `specs/` e `plans/`.
