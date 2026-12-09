@@ -4,7 +4,8 @@
 /*
  * Opening the host's Vulkan loader at run time (port/sdk/runtime/vulkan_host_linux.c, vulkan_host_windows.c), so the
  * port links against no Vulkan library and a machine without one still starts (the backend then reports that Vulkan
- * is unavailable). Linux: libvulkan.so.1 through dlopen; Windows: vulkan-1.dll through LoadLibraryA.
+ * is unavailable). Linux: libvulkan.so.1 through dlopen; macOS: libvulkan.1.dylib; Windows: vulkan-1.dll through
+ * LoadLibraryA; Android: libvulkan.so, or the driver the launcher selected (HALO3_VULKAN_DRIVER) through libadrenotools.
  */
 
 #ifdef __cplusplus
