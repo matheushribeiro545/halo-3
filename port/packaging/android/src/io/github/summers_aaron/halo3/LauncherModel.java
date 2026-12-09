@@ -158,6 +158,7 @@ final class LauncherModel {
                 args.putInt(PrewarmService.KEY_CHUNK_SIZE, chunkSize);
                 args.putInt(PrewarmService.KEY_PRIOR_BUILT, priorBuilt);
                 args.putInt(PrewarmService.KEY_PRIOR_FAILURES, priorFailures);
+                args.putStringArray(PrewarmService.KEY_VULKAN_ENV, VulkanDrivers.env(app, launchDriver));
                 run.setData(args);
                 try {
                     remote.send(run);
@@ -280,7 +281,10 @@ final class LauncherModel {
                 } else android.util.Log.i("Halo3", "Launcher shader cache hit in " +
                         (SystemClock.elapsedRealtimeNanos() - start) / 1e6 + " ms");
             } catch (PipelinePrewarm.IncompatibleGpu e) { incompatible = true; error = error(e); }
-            catch (Exception e) { error = error(e); }
+            catch (Exception e) {
+                error = launchDriver == null ? error(e) : "The Vulkan driver \"" + launchDriver.name + "\" failed: " +
+                        error(e) + " Choose System driver in Settings.";
+            }
             catch (UnsatisfiedLinkError e) { error = "Could not load the graphics compiler."; }
             final String result = error;
             final boolean blocked = incompatible;

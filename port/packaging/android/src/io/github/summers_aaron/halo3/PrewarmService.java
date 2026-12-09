@@ -10,6 +10,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.Process;
 import android.os.RemoteException;
+import android.system.ErrnoException;
 import java.io.IOException;
 
 // Runs a single shader-prewarm chunk in its own :prewarm process so the OS reclaims
@@ -29,6 +30,7 @@ public final class PrewarmService extends Service {
     static final String KEY_CHUNK_SIZE = "chunkSize";
     static final String KEY_PRIOR_BUILT = "priorBuilt";
     static final String KEY_PRIOR_FAILURES = "priorFailures";
+    static final String KEY_VULKAN_ENV = "vulkanEnv";
     static final String KEY_STATUS = "status";
     static final String KEY_NEXT_BEGIN = "nextBegin";
     static final String KEY_TOTAL = "total";
@@ -92,6 +94,8 @@ public final class PrewarmService extends Service {
         int[] out = new int[4];
         String error = null;
         try {
+            // Every chunk: a reused :prewarm process must follow the launcher's current driver selection.
+            VulkanDrivers.applyEnv(args.getStringArray(KEY_VULKAN_ENV));
             System.loadLibrary("halo3");
             String pack = args.getString(KEY_PACK);
             String data = args.getString(KEY_DATA);
@@ -121,6 +125,8 @@ public final class PrewarmService extends Service {
             if (error == null || error.isEmpty()) error = "Could not prepare graphics for this device.";
         } catch (UnsatisfiedLinkError e) {
             error = "Could not load the graphics compiler.";
+        } catch (ErrnoException e) {
+            error = "Could not select the Vulkan driver.";
         } catch (RuntimeException e) {
             error = e.getLocalizedMessage();
             if (error == null || error.isEmpty()) error = "Unexpected graphics compiler error.";
