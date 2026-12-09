@@ -436,7 +436,7 @@ if(HALO3_PORT_TARGET STREQUAL "android")
   endif()
   add_library(halo3_settings SHARED "${HALO3_PORT}/packaging/android/resolution_jni.c"
                                     "${HALO3_PORT}/packaging/android/prewarm_probe.cpp")
-  target_link_libraries(halo3_settings PRIVATE vulkan)
+  target_link_libraries(halo3_settings PRIVATE dl)
   target_link_options(halo3_settings PRIVATE "-Wl,-z,max-page-size=16384")
   set(android_packager bash "${HALO3_PORT}/packaging/android/package.sh")
   set(android_package_args "${CMAKE_BINARY_DIR}" "${halo3_android_api}" "${CMAKE_STRIP}")

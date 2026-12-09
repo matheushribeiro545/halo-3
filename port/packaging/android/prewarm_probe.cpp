@@ -1,7 +1,11 @@
 // A warm probe reads the pack header, file metadata and completion stamp. A cache
 // miss loads the game library and creates the logical device and shader modules.
 #include <jni.h>
+// The loader is opened with dlopen only while probing the system driver, so this library never maps libvulkan.so
+// into the :game or :prewarm processes ahead of a user-selected driver (port/sdk/runtime/vulkan_host_linux.c).
+#define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
+#include <dlfcn.h>
 #include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
@@ -34,9 +38,53 @@ struct Driver {
     std::string error;
 };
 
+// Same names as the Vulkan prototypes (absent under VK_NO_PROTOTYPES), so probe_driver reads like plain Vulkan.
+#define PROBE_GLOBAL_FUNCTIONS(X) X(vkEnumerateInstanceExtensionProperties) X(vkCreateInstance)
+#define PROBE_INSTANCE_FUNCTIONS(X)                                                                                    \
+    X(vkDestroyInstance) X(vkEnumeratePhysicalDevices) X(vkGetPhysicalDeviceProperties)                                \
+    X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceFormatProperties)                                 \
+    X(vkEnumerateDeviceExtensionProperties)
+// Vulkan 1.1 entry points: a 1.0 loader returns null for them, and probe_vulkan only calls them on 1.1+.
+#define PROBE_INSTANCE_FUNCTIONS_1_1(X) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties2)
+#define PROBE_DECLARE(name) PFN_##name name;
+PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
+PROBE_GLOBAL_FUNCTIONS(PROBE_DECLARE)
+PROBE_INSTANCE_FUNCTIONS(PROBE_DECLARE)
+PROBE_INSTANCE_FUNCTIONS_1_1(PROBE_DECLARE)
+
+bool load_instance_functions(VkInstance instance)
+{
+    bool loaded = true;
+#define PROBE_LOAD(name) loaded &= (name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name))) != nullptr;
+    if (instance == VK_NULL_HANDLE) {
+        PROBE_GLOBAL_FUNCTIONS(PROBE_LOAD)
+    } else {
+        PROBE_INSTANCE_FUNCTIONS(PROBE_LOAD)
+#define PROBE_LOAD_OPTIONAL(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
+        PROBE_INSTANCE_FUNCTIONS_1_1(PROBE_LOAD_OPTIONAL)
+#undef PROBE_LOAD_OPTIONAL
+    }
+#undef PROBE_LOAD
+    return loaded;
+}
+
 // Use a 1.0 instance on older Android loaders so their physical devices can still
 // be named. Only call the 1.1+ query functions after both version checks pass.
+Driver probe_vulkan();
+
 Driver probe_driver()
+{
+    const char *unavailable = "Android could not start Vulkan. Check for a system update and restart your phone.";
+    void *library = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!library) return {0, unavailable};
+    vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(library, "vkGetInstanceProcAddr"));
+    Driver result = {0, unavailable};
+    if (vkGetInstanceProcAddr && load_instance_functions(VK_NULL_HANDLE)) result = probe_vulkan();
+    dlclose(library);
+    return result;
+}
+
+Driver probe_vulkan()
 {
     uint32_t loader = VK_API_VERSION_1_0;
     auto enumerate_version = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
@@ -49,6 +97,10 @@ Driver probe_driver()
     VkInstance instance;
     if (vkCreateInstance(&info, nullptr, &instance) != VK_SUCCESS)
         return {0, "Android could not start Vulkan. Check for a system update and restart your phone."};
+    if (!load_instance_functions(instance)) {
+        if (vkDestroyInstance) vkDestroyInstance(instance, nullptr);
+        return {0, "Android could not start Vulkan. Check for a system update and restart your phone."};
+    }
     uint32_t extension_count = 0;
     vkEnumerateInstanceExtensionProperties(nullptr, &extension_count, nullptr);
     std::vector<VkExtensionProperties> instance_extensions(extension_count);
@@ -68,7 +120,8 @@ Driver probe_driver()
             VkPhysicalDeviceProperties p;
             vkGetPhysicalDeviceProperties(device, &p);
             const char *missing = nullptr;
-            if (p.apiVersion < VK_API_VERSION_1_1 || loader < VK_API_VERSION_1_1) {
+            if (p.apiVersion < VK_API_VERSION_1_1 || loader < VK_API_VERSION_1_1 || !vkGetPhysicalDeviceFeatures2 ||
+                !vkGetPhysicalDeviceProperties2) {
                 missing = "Vulkan 1.1";
             } else {
                 uint32_t effective_api = loader < p.apiVersion ? loader : p.apiVersion;
