@@ -27,6 +27,7 @@ final class VulkanDrivers {
     static final String[] KEYS = {"HALO3_VULKAN_DRIVER", "HALO3_VULKAN_DRIVER_LIB", "HALO3_VULKAN_HOOKS",
                                   "HALO3_VULKAN_TMP", "HALO3_VULKAN_CACHE"};
     private static final long MAX_IMPORT_BYTES = 256L << 20;
+    private static final int MAX_IMPORT_ENTRIES = 64, MAX_ENTRY_NAME = 255; // AdrenoTools packages hold 2 to 5 files
     private static final String HOOK_ASSETS = "adrenotools/hooks", HOOK_STAMP = "adrenotools/hooks.sha256";
 
     static final class Driver {
@@ -82,12 +83,15 @@ final class VulkanDrivers {
         try {
             String base = tmp.getCanonicalPath() + File.separator;
             long extracted = 0;
+            int entries = 0;
             byte[] buffer = new byte[65536];
             try (InputStream raw = resolver.openInputStream(uri)) {
                 if (raw == null) throw new IOException("Cannot open the driver package.");
                 ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw));
                 for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
                     String name = entry.getName();
+                    if (++entries > MAX_IMPORT_ENTRIES) throw new IOException("Invalid driver package: too many files.");
+                    if (name.length() > MAX_ENTRY_NAME) throw new IOException("Invalid driver package: file name too long.");
                     if (name.contains("..") || name.contains("\\") || name.startsWith("/"))
                         throw new IOException("Invalid driver package: unsafe file path.");
                     File target = new File(tmp, name);
@@ -103,8 +107,8 @@ final class VulkanDrivers {
                     }
                 }
             } catch (ZipException e) {
-                // Android 14+ rejects unsafe entry names inside ZipInputStream itself.
-                throw new IOException("Invalid driver package: unsafe file path.");
+                // Also raised by Android 14+ for unsafe entry names, before the checks above.
+                throw new IOException("Invalid driver package: " + e.getMessage());
             }
             File meta = new File(tmp, "meta.json");
             if (!meta.isFile()) throw new IOException("Invalid driver package: meta.json is missing.");
@@ -112,18 +116,29 @@ final class VulkanDrivers {
             if (!new File(tmp, driver.libraryName).isFile())
                 throw new IOException("Invalid driver package: " + driver.libraryName + " is missing.");
             String folder = driver.name.replaceAll("[^A-Za-z0-9._-]", "_");
-            if (folder.length() > 64) folder = folder.substring(0, 64);
-            if (folder.startsWith(".")) folder = "_" + folder;
+            if (folder.length() > 60) folder = folder.substring(0, 60);
+            if (folder.startsWith(".") || folder.equalsIgnoreCase(SYSTEM)) folder = "_" + folder;
+            // Re-importing the same name replaces that driver (the selection keeps pointing at it). A different name
+            // that sanitizes to the same folder gets a suffix instead of overwriting another driver.
             File dir = new File(root, folder);
-            deleteTree(dir);
+            for (int n = 2; dir.exists() && !sameName(dir, driver.name); n++) dir = new File(root, folder + "_" + n);
+            File old = new File(root, ".replaced.tmp");
+            deleteTree(old);
+            if (dir.exists()) Files.move(dir.toPath(), old.toPath(), StandardCopyOption.ATOMIC_MOVE);
             Files.move(tmp.toPath(), dir.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            deleteTree(old);
             return driver.name;
         } finally {
-            deleteTree(tmp);
+            try { deleteTree(tmp); } catch (IOException ignored) {} // never hide the import's own error
         }
     }
 
+    private static boolean sameName(File dir, String name) {
+        try { return read(dir).name.equals(name); } catch (IOException e) { return false; }
+    }
+
     static void deleteTree(File file) throws IOException {
+        if (Files.isSymbolicLink(file.toPath())) { Files.deleteIfExists(file.toPath()); return; }
         File[] children = file.listFiles();
         if (children != null) for (File child : children) deleteTree(child);
         Files.deleteIfExists(file.toPath());
