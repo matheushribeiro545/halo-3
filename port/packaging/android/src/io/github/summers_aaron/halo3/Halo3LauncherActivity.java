@@ -259,15 +259,22 @@ public final class Halo3LauncherActivity extends Activity implements LauncherMod
     }
     private void play() {
         autoPending = false;
-        model.optimize(activePack, userData);
+        VulkanDrivers.Driver driver;
+        try {
+            driver = VulkanDrivers.resolve(this, model.updates.prefs);
+            if (driver != null) VulkanDrivers.prepareHooks(this);
+        } catch (IOException e) { showError(LauncherModel.error(e)); return; }
+        model.optimize(activePack, userData, driver);
     }
     @Override public void changed(boolean progressOnly) {
         if (isFinishing() || isDestroyed()) return;
         if (resumed && model.launchPack != null) {
             Intent game = new Intent(this, Halo3GameActivity.class)
                     .putExtra("shaderPack", model.launchPack.getAbsolutePath())
-                    .putExtra("userData", model.launchData.getAbsolutePath());
+                    .putExtra("userData", model.launchData.getAbsolutePath())
+                    .putExtra("vulkanEnv", VulkanDrivers.env(this, model.launchDriver));
             model.launchPack = model.launchData = null;
+            model.launchDriver = null;
             // Keep MAIN as the task root so both Recents and the home icon restore the game.
             startActivity(game);
             return;

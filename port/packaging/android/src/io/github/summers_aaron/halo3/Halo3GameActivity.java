@@ -20,6 +20,7 @@ public final class Halo3GameActivity extends NativeActivity {
         try {
             if (pack != null) Os.setenv("HALO3_SHADER_PACK", pack, true);
             if (data != null) Os.setenv("HALO3_DATA", data, true);
+            VulkanDrivers.applyEnv(getIntent().getStringArrayExtra("vulkanEnv"));
             Locale loc = Locale.getDefault();
             if (loc != null) {
                 String lang = loc.getLanguage();

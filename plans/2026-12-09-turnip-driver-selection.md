@@ -261,7 +261,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 - Alterar: `Halo3LauncherActivity.java:268-271` (`play()`), `:274-277` (extras)
 - Alterar: `Halo3GameActivity.java:18-33` (env)
 
-- [ ] **Passo 1: `VulkanDrivers`.** Classe final com regra e arquivos, sem UI; Java 8 (`--release 8`, `package.sh:144`).
+- [x] **Passo 1: `VulkanDrivers`.** Classe final com regra e arquivos, sem UI; Java 8 (`--release 8`, `package.sh:144`).
   - `static final class Driver { final String name, libraryName; final File dir; }`.
   - `root(Context)` = `new File(ctx.getNoBackupFilesDir(), "drivers")`.
   - `installed(Context)`: subpastas de `root` (ignorando as que começam com `.`) com `meta.json` legível.
@@ -280,14 +280,15 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   - `applyEnv(String[] values)`: `Os.setenv` das 5, ou `Os.unsetenv` das 5 quando `values == null`. Os nomes ficam
     num array `static final String[] KEYS`.
 
-- [ ] **Passo 2: Resolver no Play.** Em `play()` (`Halo3LauncherActivity.java:268-271`), antes de `model.optimize`:
+- [x] **Passo 2: Resolver no Play.** *(Ajuste: o driver entra como 3º argumento de `model.optimize(pack, data, driver)`, que
+  grava `launchDriver` no início — único chamador em `play()`. Evita um campo setado fora do model.)* Em `play()` (`Halo3LauncherActivity.java:268-271`), antes de `model.optimize`:
   - `Driver d = VulkanDrivers.resolve(this, model.updates.prefs)`; se houver driver, `VulkanDrivers.prepareHooks(this)`;
   - uma `IOException` vai para `showError(LauncherModel.error(e))` (`:416`) e o jogo não abre;
   - guarde `d` num campo novo `model.launchDriver` (ao lado de `launchPack`, `LauncherModel.java:30`). Hoje o
     `launchPack` é preenchido no fim do `optimize` (`:289`); o `launchDriver` é preenchido no `play()` e limpo junto
     com `launchPack` em `Halo3LauncherActivity.java:278`.
 
-- [ ] **Passo 3: Repasse ao jogo.** Em `changed()` (`Halo3LauncherActivity.java:274-277`), acrescente ao Intent o extra
+- [x] **Passo 3: Repasse ao jogo.** Em `changed()` (`Halo3LauncherActivity.java:274-277`), acrescente ao Intent o extra
   `vulkanEnv` (`putExtra(String, String[])`) com `VulkanDrivers.env(this, model.launchDriver)`. Pode ser `null`.
 
   Em `Halo3GameActivity.onCreate`, dentro do `try` (`:20-32`), chame
@@ -297,7 +298,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   O env chega a tempo: o Vulkan só é aberto na thread criada em `APP_CMD_INIT_WINDOW` (`entry_android.c:199-208`),
   depois de `super.onCreate`.
 
-- [ ] **Passo 4: Compilar.**
+- [x] **Passo 4: Compilar.**
 
   Rodar: SYNC, BUILD.
   Expected: os de BUILD (o `javac -Werror` passa).
