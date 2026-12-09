@@ -205,7 +205,7 @@ if(halo3_cross_unit_inline)
   list(APPEND halo3_flags "@${halo3_cross_unit_inline_rsp}")
 endif()
 
-if(HALO3_PORT_ARCH STREQUAL "x86_64")
+if(HALO3_PORT_ARCH MATCHES "^(x86_64|aarch64)$")
   set_property(SOURCE "${HALO3_REPO}/tu/blamlibxbox/main_game.cpp" APPEND PROPERTY COMPILE_OPTIONS
                -include "${HALO3_PORT}/sdk/bots/map_hook.h")
   set_property(SOURCE "${CMAKE_BINARY_DIR}/bot-sources/tu/blamlibxbox/players.cpp" APPEND PROPERTY COMPILE_OPTIONS
