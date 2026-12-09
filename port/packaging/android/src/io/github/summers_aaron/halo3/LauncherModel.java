@@ -28,6 +28,7 @@ final class LauncherModel {
     boolean busy, cancellable, prepared, checking, installing;
     boolean optimizing;
     File launchPack, launchData;
+    VulkanDrivers.Driver launchDriver; // null: system driver
     volatile boolean canceled;
     String message = "", progressFile = "", updateStatus = "Check for a new version";
     long bytes, total = -1;
@@ -220,8 +221,9 @@ final class LauncherModel {
         return res;
     }
 
-    void optimize(File pack, File data) {
+    void optimize(File pack, File data, VulkanDrivers.Driver driver) {
         if (busy) return;
+        launchDriver = driver;
         busy = true;
         canceled = false;
         incompatiblePack = null;
