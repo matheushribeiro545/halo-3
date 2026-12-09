@@ -187,10 +187,11 @@ std::string path(JNIEnv *env, jstring value)
 }
 
 extern "C" JNIEXPORT jlong JNICALL Java_io_github_summers_1aaron_halo3_PipelinePrewarm_probe(
-    JNIEnv *env, jclass, jstring packPath, jstring dataPath, jstring contentPath, jstring apkPath)
+    JNIEnv *env, jclass, jstring packPath, jstring dataPath, jstring contentPath, jstring apkPath,
+    jstring driverPath, jstring driverLibrary)
 {
     const auto pack = path(env, packPath), data = path(env, dataPath), content = path(env, contentPath);
-    const auto apk = path(env, apkPath);
+    const auto apk = path(env, apkPath), driver_dir = path(env, driverPath), driver_lib = path(env, driverLibrary);
     if (env->ExceptionCheck()) return 0;
     union { s_shader_pack_file_header source; s_shader_pack_file_header_v3 original; } header = {};
     FILE *f = fopen(pack.c_str(), "rb");
@@ -205,7 +206,15 @@ extern "C" JNIEXPORT jlong JNICALL Java_io_github_summers_1aaron_halo3_PipelineP
     const uint32_t abi = source ? 0 : header.original.abi_version;
     // Each pack ABI has its own profile. Cache only successful probes; errors are retryable.
     static Driver drivers[3];
-    Driver &driver = drivers[source ? 0 : abi == XE_ABI_VERSION_BINDLESS ? 2 : 1];
+    Driver custom;
+    if (!driver_dir.empty()) {
+        // A user-selected driver is never loaded into the launcher process (each libadrenotools open adds a linker
+        // namespace that cannot be unloaded). Its files identify it; the :prewarm process checks the device itself.
+        // Re-importing a driver replaces its files, so the identity follows without a per-process memo.
+        custom.identity = file_identity(file_identity(UINT64_C(14695981039346656037), driver_dir + "/" + driver_lib),
+                                        driver_dir + "/meta.json") | 1;
+    }
+    Driver &driver = !driver_dir.empty() ? custom : drivers[source ? 0 : abi == XE_ABI_VERSION_BINDLESS ? 2 : 1];
     if (!driver.identity) driver = probe_driver(source ? vulkan_profile::performance : abi);
     if (!driver.identity) {
         env->ThrowNew(env->FindClass("io/github/summers_aaron/halo3/PipelinePrewarm$IncompatibleGpu"),

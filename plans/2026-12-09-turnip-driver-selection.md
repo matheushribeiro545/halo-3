@@ -426,7 +426,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 - Alterar: `PipelinePrewarm.java:16`
 - Alterar: `LauncherModel.java:238`, `:272`
 
-- [ ] **Passo 1: Implementar.** Acrescente `jstring driverDir, jstring driverLib` ao fim da assinatura de `probe`
+- [x] **Passo 1: Implementar.** Acrescente `jstring driverDir, jstring driverLib` ao fim da assinatura de `probe`
   (JNI em `:136-137`, Java em `PipelinePrewarm.java:16`). Com `driverDir` não vazio:
   - **não** abra Vulkan;
   - `driver.identity = file_identity(file_identity(UINT64_C(14695981039346656037), dir + "/" + lib), dir + "/meta.json") | 1`
@@ -439,10 +439,10 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   antes, com o nome do driver na mensagem. As mensagens de `:51`/`:62` só valem para o sistema e continuam como
   estão (M-3).
 
-- [ ] **Passo 2: Atualizar as chamadas.** `LauncherModel.java:238` e `:272` passam `launchDriver.dir.getAbsolutePath()`
+- [x] **Passo 2: Atualizar as chamadas.** `LauncherModel.java:238` e `:272` passam `launchDriver.dir.getAbsolutePath()`
   e `launchDriver.libraryName`, ou `""` e `""` quando `launchDriver == null`.
 
-- [ ] **Passo 3: Compilar.**
+- [x] **Passo 3: Compilar.**
 
   Rodar: SYNC, BUILD e `grep -rn "PipelinePrewarm.probe(" $REPO/port/packaging/android/src`
   Expected: os de BUILD; duas linhas, ambas com 6 argumentos.

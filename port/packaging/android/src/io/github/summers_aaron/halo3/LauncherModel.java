@@ -238,7 +238,9 @@ final class LauncherModel {
                 updates.bundleNavmeshes(data, Updates.SILENT);
                 String file = pack.getAbsolutePath(), dir = data.getAbsolutePath();
                 String content = root.getAbsolutePath(), apk = app.getApplicationInfo().sourceDir;
-                long stamp = PipelinePrewarm.probe(file, dir, content, apk);
+                String driverDir = driver == null ? "" : driver.dir.getAbsolutePath();
+                String driverLib = driver == null ? "" : driver.libraryName;
+                long stamp = PipelinePrewarm.probe(file, dir, content, apk, driverDir, driverLib);
                 if (stamp != 0) {
                     main.post(() -> {
                         optimizing = cancellable = true;
@@ -272,7 +274,7 @@ final class LauncherModel {
                         }
                         if (result == 2) break; // Custom pack with no applicable pipelines.
                         // A release download can atomically replace a pack or seed while we compile.
-                        long current = PipelinePrewarm.probe(file, dir, content, apk);
+                        long current = PipelinePrewarm.probe(file, dir, content, apk, driverDir, driverLib);
                         if (current == stamp) throw new IOException("Could not verify the saved shader cache.");
                         stamp = current;
                     }
