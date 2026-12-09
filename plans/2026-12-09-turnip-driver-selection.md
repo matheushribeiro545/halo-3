@@ -494,7 +494,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 - Alterar: `Halo3LauncherActivity.java:435-540` (`settings()`)
 - Alterar: `VulkanDrivers.java` (`gamePid`)
 
-- [ ] **Passo 1: Seletor.** Em `settings()`, logo após o seletor "Shader pack" (`:460`):
+- [x] **Passo 1: Seletor.** Em `settings()`, logo após o seletor "Shader pack" (`:460`):
   - `LinkedHashMap<String,String> drivers` com `"System driver" → "system"` e, para cada item de
     `VulkanDrivers.installed`, `name` (do `meta.json`) → nome da pasta. Mesmo padrão de `packs` (`:447`);
   - o rótulo atual sai de `selectedFolder(prefs)` (`"System driver"` quando `null`);
@@ -504,7 +504,9 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   `importPack` (`:491`), e `importDriver.setOnClickListener(v -> { dialog.dismiss(); pick(LauncherModel.DRIVER); });`
   junto do de `importPack` (`:508`).
 
-- [ ] **Passo 2: Salvar.** Extraia o corpo atual do Save (`:511-538`) para um método `saveSettings(...)`.
+- [x] **Passo 2: Salvar.** *(O corpo do Save virou um `Runnable save` local em vez de método, para não mexer nos
+  capturados do diálogo. Um driver selecionado que sumiu continua no seletor pelo nome da pasta, para o Save não trocá-lo
+  em silêncio.)* Extraia o corpo atual do Save (`:511-538`) para um método `saveSettings(...)`.
 
   No `OnClickListener` (`:510`), se a pasta escolhida difere da atual:
   - grave `vulkanDriver` (pasta ou `"system"`) no `prefs.edit()` de `:536`;
@@ -516,7 +518,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 
   Sem troca de driver, o fluxo fica como hoje.
 
-- [ ] **Passo 3: Compilar e conferir visualmente.**
+- [ ] **Passo 3: Compilar e conferir visualmente.** *(Build verde. Conferência visual na sessão do aparelho, Tarefa 12.)*
 
   Rodar: SYNC, BUILD, COPY, INSTALL. Abra Settings no aparelho e rode
   `adb exec-out screencap -p > $OUT/settings.png`.
