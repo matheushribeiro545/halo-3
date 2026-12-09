@@ -255,7 +255,8 @@ if(HALO3_PORT_TARGET STREQUAL "macos")
 endif()
 add_library(halo3_runtime OBJECT ${halo3_runtime_sources})
 if(HALO3_PORT_TARGET STREQUAL "android")
-  target_include_directories(halo3_runtime PRIVATE "${halo3_android_glue}")
+  target_include_directories(halo3_runtime PRIVATE "${halo3_android_glue}"
+                                                   "${HALO3_PORT}/third_party/libadrenotools/include")
 endif()
 # Some compiler caches omit C23 #embed inputs from their direct-mode cache key.
 foreach(face IN ITEMS halo3 halo3_tvnord)

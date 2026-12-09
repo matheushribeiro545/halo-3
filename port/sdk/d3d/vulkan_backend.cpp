@@ -2372,6 +2372,11 @@ extern "C" VkResult vulkan_backend_create(const s_vulkan_backend_create_info *in
     VkResult result = VK_ERROR_INITIALIZATION_FAILED;
     backend->library = port_vk_load_library();
     if (backend->library == 0) {
+#ifdef __ANDROID__
+        const char *driver = getenv("HALO3_VULKAN_DRIVER");
+        vulkan_log(backend, "vulkan: could not open the Vulkan driver (%s)",
+                   driver != 0 && driver[0] != '\0' ? driver : "libvulkan.so");
+#else
         vulkan_log(backend, "vulkan: the Vulkan loader (%s) is not installed",
 #ifdef _WIN32
                    "vulkan-1.dll"
@@ -2379,6 +2384,7 @@ extern "C" VkResult vulkan_backend_create(const s_vulkan_backend_create_info *in
                    "libvulkan.so.1"
 #endif
         );
+#endif
     } else {
         backend->vk.vkGetInstanceProcAddr =
             (PFN_vkGetInstanceProcAddr)port_vk_get_proc_addr(backend->library, "vkGetInstanceProcAddr");

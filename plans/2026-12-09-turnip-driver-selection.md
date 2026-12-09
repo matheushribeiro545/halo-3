@@ -186,7 +186,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
 - Alterar: `port/sdk/d3d/vulkan_host.h:4-8` (comentário)
 - Alterar: `port/sdk/d3d/vulkan_backend.cpp:1975-1983` (mensagem)
 
-- [ ] **Passo 1: Contrato das variáveis de ambiente.** São lidas a cada chamada e nunca cacheadas; só o Java as
+- [x] **Passo 1: Contrato das variáveis de ambiente.** São lidas a cada chamada e nunca cacheadas; só o Java as
   define.
   - `HALO3_VULKAN_DRIVER`: diretório absoluto do driver. Ausente ou vazio = sistema.
   - `HALO3_VULKAN_DRIVER_LIB`: `libraryName` do `meta.json`.
@@ -195,7 +195,7 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
     (`port/build/toolchains/aarch64-linux-android.cmake:18`).
   - `HALO3_VULKAN_CACHE`: diretório persistente para o cache de shaders do Mesa.
 
-- [ ] **Passo 2: Implementar.** Os ramos `__APPLE__` e Linux (`vulkan_host_linux.c:12-16`) ficam idênticos. No ramo
+- [x] **Passo 2: Implementar.** Os ramos `__APPLE__` e Linux (`vulkan_host_linux.c:12-16`) ficam idênticos. No ramo
   `__ANDROID__`, com `HALO3_VULKAN_DRIVER` não vazio:
   - `mkdir` de `HALO3_VULKAN_CACHE` e `setenv("MESA_SHADER_CACHE_DIR", <HALO3_VULKAN_CACHE>, 0)`, **só neste
     ramo**;
@@ -210,14 +210,16 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
 
   Atualize os comentários de `vulkan_host_linux.c:1-3` e `vulkan_host.h:4-8`, que hoje citam só `libvulkan.so.1`.
 
-- [ ] **Passo 3: Mensagem do backend (M-2).** Em `vulkan_backend.cpp:1976-1982`, acrescente um ramo
+- [x] **Passo 3: Mensagem do backend (M-2).** Em `vulkan_backend.cpp:1976-1982`, acrescente um ramo
   `#elif defined(__ANDROID__)` que registra `vulkan: could not open the Vulkan driver (%s)`, com `HALO3_VULKAN_DRIVER`
   quando definido ou `"libvulkan.so"`. Os ramos `_WIN32` e o padrão ficam byte a byte iguais.
 
-- [ ] **Passo 4: Compilar.**
+- [x] **Passo 4: Compilar.**
 
   Rodar: SYNC, BUILD.
   Expected: os de BUILD. Sem mudança de comportamento ainda: nada define `HALO3_VULKAN_DRIVER`.
+  *(Feito: `llvm-nm` mostra `t adrenotools_open_libvulkan`, minúsculo porque a version script deixa local; stubgen 0.
+  O log de falha usa `__android_log_print` com a tag `Halo3`, não `port_write_error`, que é MS-ABI.)*
 
 ### Tarefa 4: Probe sem `libvulkan` linkada
 
