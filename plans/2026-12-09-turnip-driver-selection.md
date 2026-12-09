@@ -231,7 +231,8 @@ com `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, a assinatura mudou: **pare e avise o d
 Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResolutions.java:10`, via
 `Halo3GameActivity.java:67`). Com o `DT_NEEDED libvulkan`, o spike poderia dar falso positivo ou falso negativo.
 
-- [ ] **Passo 1: Implementar.**
+- [x] **Passo 1: Implementar.** *(As funções 1.1 — `vkGetPhysicalDeviceFeatures2`/`Properties2` — são opcionais: um
+  loader 1.0 devolve null, e o probe passa a tratar isso como "falta Vulkan 1.3", igual ao comportamento anterior.)*
   - Em `CMakeLists.txt:414`, troque `vulkan` por `dl`.
   - Em `prewarm_probe.cpp`, defina `VK_NO_PROTOTYPES` antes de `#include <vulkan/vulkan.h>` (`:4`).
   - `probe_driver` abre `dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL)`; se falhar, devolve o erro de `:51`.
@@ -242,13 +243,13 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 
   O comportamento é o mesmo de hoje.
 
-- [ ] **Passo 2: Compilar e conferir.**
+- [x] **Passo 2: Compilar e conferir.** NEEDED: `libdl`, `libm`, `libc`.
 
   Rodar: SYNC, BUILD e
   `docker run --rm -v $VOL:/src $IMG bash -c 'llvm-readelf -d /src/build-pc/android/libhalo3_settings.so | grep NEEDED'`
   Expected: nenhuma linha com `libvulkan.so`.
 
-- [ ] **Passo 3: Regressão rápida.** COPY, INSTALL, abrir o launcher e tocar Play.
+- [ ] **Passo 3: Regressão rápida.** *(Adiado para a sessão no aparelho, junto da Tarefa 6.)* COPY, INSTALL, abrir o launcher e tocar Play.
   Expected: o launcher mostra cache hit ou "Preparing graphics...", sem erro de GPU, e o LOG mostra `driver=8/`.
 
 ### Tarefa 5: Seleção no launcher e repasse ao `:game`
