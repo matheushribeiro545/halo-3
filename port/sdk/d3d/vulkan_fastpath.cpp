@@ -680,6 +680,7 @@ void gpu_fp_bind_vertex_buffers(s_gpu_fastpath *fp, uint32_t mask, s_gpu_buffer 
             vk->bound_vertices[1] = { b1, b1->buffer, offsets[1], strides[1] };
             vk->bound_vertex_mask |= 3u;
             vk->commands.emit_bind_vb2(cmd, 0u, 2u, vk_bufs, vk_offs, vk_strs);
+            vulkan_recording::note_vertex_buffers_bound(vk);
         } else {
             const uint32_t s = same0 ? 1u : 0u;
             const s_vulkan_buffer *bs = same0 ? b1 : b0;
@@ -687,6 +688,7 @@ void gpu_fp_bind_vertex_buffers(s_gpu_fastpath *fp, uint32_t mask, s_gpu_buffer 
             vk->bound_vertices[s] = { bs, bs->buffer, off, str };
             vk->bound_vertex_mask |= (1u << s);
             vk->commands.emit_bind_vb2_1(cmd, s, bs->buffer, off, str);
+            vulkan_recording::note_vertex_buffers_bound(vk);
         }
         return;
     }
@@ -712,6 +714,7 @@ void gpu_fp_bind_vertex_buffers(s_gpu_fastpath *fp, uint32_t mask, s_gpu_buffer 
         vk->bound_vertices[s] = { buf, buf->buffer, offsets[s], strides[s] };
         vk->bound_vertex_mask |= (1u << s);
         vk->commands.emit_bind_vb2_1(cmd, s, buf->buffer, offsets[s], strides[s]);
+        vulkan_recording::note_vertex_buffers_bound(vk);
         return;
     }
     while (dirty) {
@@ -734,6 +737,7 @@ void gpu_fp_bind_vertex_buffers(s_gpu_fastpath *fp, uint32_t mask, s_gpu_buffer 
         if (count == 0)
             break;
         vk->commands.emit_bind_vb2(cmd, first, count, vk_bufs, vk_offs, vk_strs);
+        vulkan_recording::note_vertex_buffers_bound(vk);
     }
 }
 

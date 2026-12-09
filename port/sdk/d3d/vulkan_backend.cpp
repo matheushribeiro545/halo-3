@@ -775,6 +775,10 @@ static VkResult create_device(s_vulkan_backend *backend)
     const bool is_qualcomm =
         backend->driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY || backend->properties.vendorID == 0x5143u;
     backend->no_mixed_demote_kill = is_powervr;
+    // Qualcomm Adreno 740 (driver 0x802a4000, Vulkan 1.3.128) loses the dynamic cull mode / front face after
+    // vkCmdBindVertexBuffers2 when the same pipeline stays bound. Skipping the redundant set made characters
+    // and weapons render see-through once materials started sharing a pipeline (issue #67).
+    backend->vertex_bind_resets_raster = is_qualcomm;
     // Launch-day PowerVR DXT drivers (Vulkan 1.3.288 / 0x0065a190; fixed in Vulkan 1.4.303 / 0x0067ab5a)
     // race inside VkPipelineCache when multiple threads build pipelines concurrently, corrupting entries
     // or crashing CopyShaderState inside vkGetPipelineCacheData.
