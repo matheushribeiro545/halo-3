@@ -3,7 +3,7 @@
 // or 0 to suppress).
 #pragma once
 
-#define PORT_RELEASE_VERSION "v0.10.4"
+#define PORT_RELEASE_VERSION "v0.10.5"
 #define PORT_RELEASE_MOTD_HEADER "HALO 3 UPDATED"
 #define PORT_RELEASE_MOTD_SUBTITLE "TITLE UPDATE " PORT_RELEASE_VERSION
 
@@ -13,8 +13,6 @@ typedef struct {
 } port_release_note_item;
 
 static const port_release_note_item k_port_release_notes[] = {
-    { "Faster Setup",
-      "Xbox 360 Shaders are now optional during setup for faster installs." },
-    { "Graphics Fixes",
-      "Fixed black terrain, stretched geometry, and shader bugs on certain GPUs and phones." },
+    { "Controller & Profile Fix",
+      "Fixed false controller disconnect errors and blank player names on devices with long uptimes." },
 };

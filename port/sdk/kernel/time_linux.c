@@ -31,11 +31,31 @@ int PORT_MS_ABI QueryPerformanceFrequency(long long *frequency)
     return 1;
 }
 
-unsigned long PORT_MS_ABI GetTickCount(void)
+static unsigned long long port_tick_now_ms(void)
 {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-    return (unsigned long)((unsigned long long)now.tv_sec * 1000ull + (unsigned long long)now.tv_nsec / 1000000ull);
+    return (unsigned long long)now.tv_sec * 1000ull + (unsigned long long)now.tv_nsec / 1000000ull;
+}
+
+unsigned long PORT_MS_ABI GetTickCount(void)
+{
+    static unsigned long long g_tick_base_ms;
+    unsigned long long now = port_tick_now_ms();
+    unsigned long long base = __atomic_load_n(&g_tick_base_ms, __ATOMIC_ACQUIRE);
+    if (base == 0) {
+        // Start at +10000 ms from process launch (matching time_windows.c) so zero-initialized
+        // sentinel timestamps never collide and Linux/Android/macOS uptimes past 24.85 days (2^31 ms)
+        // never turn signed 32-bit engine tick differences negative.
+        unsigned long long desired = now ? now : 1ull;
+        unsigned long long expected = 0;
+        if (__atomic_compare_exchange_n(&g_tick_base_ms, &expected, desired, 0, __ATOMIC_RELEASE, __ATOMIC_ACQUIRE))
+            base = desired;
+        else
+            base = expected;
+    }
+    unsigned long long delta = now >= base ? (now - base) : 0ull;
+    return (unsigned long)(10000ull + delta);
 }
 
 unsigned long long PORT_MS_ABI __mftb(void)
