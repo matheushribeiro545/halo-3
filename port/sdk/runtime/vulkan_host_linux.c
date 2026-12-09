@@ -34,6 +34,7 @@ static void *open_custom_driver(const char *directory)
     if (cache != 0) {
         mkdir(cache, 0700);
         setenv("MESA_SHADER_CACHE_DIR", cache, 0); // Turnip's on-disk shader cache
+        setenv("MESA_SHADER_CACHE_DISABLE", "false", 0); // Android Mesa builds default it off
     }
     // libadrenotools concatenates the directory and the library name.
     char driver_directory[4096];

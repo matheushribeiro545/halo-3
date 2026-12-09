@@ -308,7 +308,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 **Atende:** CA-3, CA-4 (primeira evidência); decide se o plano segue (decisão 6 da spec)
 **Arquivos:** nenhum.
 
-- [ ] **Passo 1: Pegar o driver.**
+- [x] **Passo 1: Pegar o driver.**
 
   Rodar:
   `mkdir -p $OUT/drivers-src && cd $OUT/drivers-src && gh release download v27.0.0-20261126-r2 -R The412Banner/Banners-Turnip -p '*.zip' && ls`
@@ -318,7 +318,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   Expected: `meta.json` e o `.so` **na raiz do zip**, e o JSON com `schemaVersion`, `name` e `libraryName`. Anote
   `name` e `libraryName`. Se estiverem dentro de uma pasta, use essa pasta como raiz no Passo 2.
 
-- [ ] **Passo 2: Instalar e colocar o driver à mão.** A build de debug é `debuggable` (`package.sh:157-159`), então
+- [x] **Passo 2: Instalar e colocar o driver à mão.** A build de debug é `debuggable` (`package.sh:157-159`), então
   `run-as` funciona.
 
   Rodar:
@@ -331,7 +331,7 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   ```
   Expected: `Success`; o último comando lista `meta.json` e o `.so`.
 
-- [ ] **Passo 3: Gravar a seleção.**
+- [x] **Passo 3: Gravar a seleção.**
 
   Rodar:
   `adb shell "run-as $PKG sh -c 'sed -i \"s#</map>#<string name=\\\"vulkanDriver\\\">turnip-r2</string></map>#\" shared_prefs/launcher.xml && cat shared_prefs/launcher.xml'"`
@@ -339,7 +339,13 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   Se as aspas falharem, use o caminho alternativo: `adb shell "run-as $PKG cat shared_prefs/launcher.xml" > $OUT/launcher.xml`,
   edite localmente e devolva com `adb push $OUT/launcher.xml /data/local/tmp/ && adb shell "run-as $PKG cp /data/local/tmp/launcher.xml shared_prefs/launcher.xml"`.
 
-- [ ] **Passo 4: Jogar.** `adb logcat -c`, abra o app, toque em Play e jogue até carregar uma missão.
+- [x] **Passo 4: Jogar.** *(2026-12-09: ✅ o dev confirmou que o jogo abriu e está rodando. Log:
+  `vulkan: using Turnip Adreno (TM) 740 (integrated GPU, Vulkan 1.4.368, vendor=0x5143, driver=18/0x06863063, ...)`.
+  Como esperado antes das Tarefas 7/8, o prewarm compilou para o driver do sistema (`driver=8/`) e o jogo descartou
+  esse cache (`ignoring pipeline cache ... uuid=0`). `mesa_cache` ficou vazio: o Turnip tem disk cache, mas os builds
+  Android do Mesa o deixam desligado por padrão. Acrescentei `MESA_SHADER_CACHE_DISABLE=false` em
+  `vulkan_host_linux.c`, a conferir na Tarefa 12. O release r2 traz `Turnip-v27.0.0-20261126-r2.zip` (usado) e a
+  variante `-8G2-OneUI.zip`, ambos com `libvulkan_freedreno.so`.)* `adb logcat -c`, abra o app, toque em Play e jogue até carregar uma missão.
 
   Rodar: LOG.
   Expected: `driver=18/`. O jogo chega ao menu e a campanha renderiza normal. Pode haver stutter de compilação: o
@@ -352,7 +358,8 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
   `adb logcat -d | grep -iE "adrenotools|linker|Halo3" > $OUT/spike-fail.log`, **pare** e leve ao dev. Pela decisão 6
   da spec, mudar `extractNativeLibs` ou a estrutura do APK é decisão dele.
 
-- [ ] **Passo 5: M-4.** Feche e abra o jogo mais 2 vezes (force-stop entre elas) e repita o `ls code_cache/adrenotools | wc -l`.
+- [x] **Passo 5: M-4.** *(`code_cache/adrenotools` = 0 arquivos: na API ≥ 29 a adrenotools usa memfd, então não há
+  crescimento.)* Feche e abra o jogo mais 2 vezes (force-stop entre elas) e repita o `ls code_cache/adrenotools | wc -l`.
   Expected: a contagem não cresce a cada abertura. Se crescer, limpe o tmp no `prepareHooks` (Tarefa 5) antes de
   seguir.
 
