@@ -1,5 +1,5 @@
 Card: — (projeto pessoal, sem board)
-Status: implementado — aguardando publicação
+Status: em revisão — PR #1, 2026-12-09
 
 # Seleção de driver Vulkan (Turnip) no Android — Plano
 
@@ -611,10 +611,10 @@ Vem antes do spike: a `libhalo3_settings` é carregada no `:game` (`DisplayResol
 
 ### Tarefa 13: Publicação
 
-- [ ] **Passo 1: Pedir "sim" explícito ao dev.** Sem ele, pare aqui.
-- [ ] **Passo 2:** confirmar com o dev se quer commit direto em `master` (fork pessoal) ou branch + PR, e então rodar
+- [x] **Passo 1: Pedir "sim" explícito ao dev.** *(Sim em 2026-12-09.)*
+- [x] **Passo 2:** *(Push + PR no fork: https://github.com/matheushribeiro545/halo-3/pull/1.)* confirmar com o dev se quer commit direto em `master` (fork pessoal) ou branch + PR, e então rodar
   `/cs:ship`.
-- [ ] **Passo 3:** conferir que o aparelho roda o APK commitado.
+- [x] **Passo 3:** *(O aparelho roda o APK do commit `dc797dd`, último commit de código.)* conferir que o aparelho roda o APK commitado.
 
   Rodar: `adb shell dumpsys package $PKG | grep -E "versionName|lastUpdateTime"`
   Expected: `lastUpdateTime` igual ao horário do último INSTALL da Tarefa 12.
