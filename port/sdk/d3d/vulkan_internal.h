@@ -505,6 +505,8 @@ struct s_vulkan_backend {
     uint32_t geometry;         /* geometryShader is on */
     uint32_t clip_distance;    /* shaderClipDistance is on */
     bool xenos_scalar_addresses; /* lower packed address casts for the Qualcomm shader compiler */
+    bool vertex_bind_resets_raster; /* the driver drops dynamic cull/front face when vertex buffers are bound */
+    bool raster_restate_pending;    /* vertex buffers were bound since the last draw (vertex_bind_resets_raster) */
     uint32_t xenos_requested;  /* the creator asked for them */
     bool xenos_abi6_supported;
     VkDescriptorSetLayout source_tables[2];
@@ -868,8 +870,23 @@ inline void bind_group(s_vulkan_backend *backend, const s_vulkan_pipeline *pipel
                                offset_count, offsets);
 }
 
-inline void prepare_draw(s_vulkan_backend *backend)
+inline void note_vertex_buffers_bound(s_vulkan_backend *backend)
 {
+    backend->raster_restate_pending = backend->vertex_bind_resets_raster;
+}
+
+inline void prepare_draw(s_vulkan_backend *backend, VkCommandBuffer command_buffer)
+{
+    if (__builtin_expect(backend->raster_restate_pending, 0)) {
+        // Re-emit the tracked values. Skipping this redundant set is legal Vulkan; see vertex_bind_resets_raster.
+        backend->raster_restate_pending = false;
+        if ((backend->dynamic_valid & k_dynamic_common) != 0) {
+            backend->commands.emit_set_dyn_u32(command_buffer, s_vulkan_command_stream::k_dyn_cull_mode,
+                                               backend->dynamic_state.cull_mode);
+            backend->commands.emit_set_dyn_u32(command_buffer, s_vulkan_command_stream::k_dyn_front_face,
+                                               backend->dynamic_state.front_face);
+        }
+    }
     backend->pass_writes |= backend->draw_writes;
     backend->pass_tests |= backend->draw_tests;
     if (__builtin_expect(!backend->rendering_dirty, 0)) {
@@ -1036,6 +1053,7 @@ inline void vulkan_cmd_bind_vertex_buffer_native(s_vulkan_backend *backend, uint
     if (command_buffer == 0)
         return;
     backend->commands.emit_bind_vb2_1(command_buffer, binding, buffer->buffer, offset, stride);
+    note_vertex_buffers_bound(backend);
     if (mask != 0) {
         backend->bound_vertices[binding] = { buffer, buffer->buffer, offset, stride };
         backend->bound_vertex_mask |= mask;
@@ -1070,7 +1088,7 @@ inline void vulkan_cmd_draw_inline(s_vulkan_backend *backend, uint32_t vertex_co
     using namespace vulkan_recording;
     const VkCommandBuffer command_buffer = recording_command_buffer(backend, "vulkan_cmd_draw");
     if (__builtin_expect(command_buffer != 0, 1)) {
-        prepare_draw(backend);
+        prepare_draw(backend, command_buffer);
         backend->commands.emit_draw(command_buffer, vertex_count, instance_count, first_vertex, first_instance);
     }
 }
@@ -1081,7 +1099,7 @@ inline void vulkan_cmd_draw_indexed_inline(s_vulkan_backend *backend, uint32_t i
     using namespace vulkan_recording;
     const VkCommandBuffer command_buffer = recording_command_buffer(backend, "vulkan_cmd_draw_indexed");
     if (__builtin_expect(command_buffer != 0, 1)) {
-        prepare_draw(backend);
+        prepare_draw(backend, command_buffer);
         backend->commands.emit_draw_indexed(command_buffer, index_count, instance_count, first_index, vertex_offset,
                                             first_instance);
     }

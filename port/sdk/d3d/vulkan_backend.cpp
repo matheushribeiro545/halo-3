@@ -1403,6 +1403,11 @@ static VkResult create_device(s_vulkan_backend *backend)
     }
     if (!load_device_functions(backend))
         return VK_ERROR_INITIALIZATION_FAILED;
+    // Qualcomm Adreno 740 (driver 0x802a4000, Vulkan 1.3.128) loses the dynamic cull mode / front face after
+    // vkCmdBindVertexBuffers2 when the same pipeline stays bound. Skipping the redundant set made characters
+    // and weapons render see-through once materials started sharing a pipeline (issue #67). Without extended
+    // dynamic state (Vulkan 1.1) both are baked into the pipeline and the set commands may be missing.
+    backend->vertex_bind_resets_raster = is_qualcomm && backend->extended_dynamic_state != 0;
     if (backend->checkpoints && (vk.vkCmdSetCheckpointNV == 0 || vk.vkGetQueueCheckpointDataNV == 0))
         backend->checkpoints = 0;
     if (backend->dynamic_blend &&
